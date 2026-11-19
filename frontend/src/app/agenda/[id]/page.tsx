@@ -71,21 +71,21 @@ export default function AppointmentDetailPage() {
         actions={<ButtonLink href="/agenda" variant="ghost">← Agenda</ButtonLink>}
       />
 
-      <div className="rounded-lg border border-[var(--line)] bg-[var(--panel)]/80 p-5 space-y-4">
-        <div className="flex flex-wrap gap-3 items-center">
-          <span className="text-sm text-[var(--muted)]">Status:</span>
+      <div className="space-y-5 rounded-xl border border-[var(--line)] bg-[var(--panel)]/80 p-6 md:p-8">
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-base text-[var(--muted)]">Status:</span>
           <StatusPill status={statusLabel(item.status)} />
-          <span className="text-sm text-[var(--muted)]">Lembrete WA:</span>
+          <span className="text-base text-[var(--muted)]">Lembrete WA:</span>
           <StatusPill status={item.reminderStatus} />
           {item.reminderSentAt ? (
-            <span className="text-xs text-[var(--muted)]">
+            <span className="text-sm text-[var(--muted)]">
               {formatDateShort(new Date(item.reminderSentAt))}
             </span>
           ) : null}
         </div>
 
         {item.observations ? (
-          <p className="text-sm">
+          <p className="text-base">
             <span className="text-[var(--muted)]">Obs.: </span>
             {item.observations}
           </p>
@@ -103,7 +103,7 @@ export default function AppointmentDetailPage() {
         {notice ? <Alert tone="ok">{notice}</Alert> : null}
         {error ? <Alert tone="error">{error}</Alert> : null}
 
-        <div className="flex flex-wrap gap-2 pt-2">
+        <div className="flex flex-wrap gap-2.5 pt-2">
           {canConfirm ? (
             <Button disabled={busy} onClick={() => act("/confirm")}>
               Confirmar
@@ -136,7 +136,7 @@ export default function AppointmentDetailPage() {
         </div>
 
         {item.status === "concluido" ? (
-          <div className="border-t border-[var(--line)] pt-4 text-sm space-y-1">
+          <div className="space-y-1.5 border-t border-[var(--line)] pt-5 text-base">
             <p>
               <span className="text-[var(--muted)]">Anotações: </span>
               {item.treatmentNotes || "—"}

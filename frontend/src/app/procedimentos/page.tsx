@@ -13,6 +13,8 @@ import {
   SkeletonList,
   StatusPill,
   inputClass,
+  listPanelClass,
+  listRowClass,
 } from "@/components/ui";
 
 export default function ProcedimentosPage() {
@@ -65,17 +67,16 @@ export default function ProcedimentosPage() {
         />
       ) : null}
       {!loading && items.length > 0 ? (
-        <ul className="divide-y divide-[var(--line)] rounded-lg border border-[var(--line)] bg-[var(--panel)]/70">
+        <ul className={listPanelClass}>
           {items.map((p) => (
             <li key={p.id}>
-              <Link
-                href={`/procedimentos/${p.id}/editar`}
-                className="flex flex-wrap items-center gap-3 px-4 py-3 hover:bg-black/[0.02]"
-              >
-                <span className="flex-1 font-medium min-w-[160px]">{p.name}</span>
-                <span className="text-sm text-[var(--muted)]">{p.durationMinutes} min</span>
-                <span className="text-sm text-[var(--muted)]">{formatMoney(p.basePrice)}</span>
-                <span className="text-sm text-[var(--muted)]">{p.category || "—"}</span>
+              <Link href={`/procedimentos/${p.id}/editar`} className={listRowClass}>
+                <span className="min-w-[160px] flex-1 text-base font-semibold md:text-lg">
+                  {p.name}
+                </span>
+                <span className="text-base text-[var(--muted)]">{p.durationMinutes} min</span>
+                <span className="text-base text-[var(--muted)]">{formatMoney(p.basePrice)}</span>
+                <span className="text-base text-[var(--muted)]">{p.category || "—"}</span>
                 <StatusPill status={p.active ? "ativo" : "inativo"} />
               </Link>
             </li>

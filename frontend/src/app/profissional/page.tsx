@@ -180,7 +180,7 @@ export default function ProfissionalPage() {
               return (
                 <li
                   key={b.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--line)] bg-[var(--panel)]/70 px-3 py-2 text-sm"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--line)] bg-[var(--panel)]/70 px-5 py-4 text-base"
                 >
                   <span>
                     {formatDateShort(s)} {formatTime(s)}–{formatTime(e)} · {b.reason}

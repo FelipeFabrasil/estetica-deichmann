@@ -4,7 +4,16 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import type { Client } from "@/lib/types";
-import { Alert, ButtonLink, EmptyState, PageHeader, SkeletonList, inputClass } from "@/components/ui";
+import {
+  Alert,
+  ButtonLink,
+  EmptyState,
+  PageHeader,
+  SkeletonList,
+  inputClass,
+  listPanelClass,
+  listRowClass,
+} from "@/components/ui";
 
 export default function ClientesPage() {
   const [q, setQ] = useState("");
@@ -55,16 +64,13 @@ export default function ClientesPage() {
         />
       ) : null}
       {!loading && items.length > 0 ? (
-        <ul className="divide-y divide-[var(--line)] rounded-lg border border-[var(--line)] bg-[var(--panel)]/70">
+        <ul className={listPanelClass}>
           {items.map((c) => (
             <li key={c.id}>
-              <Link
-                href={`/clientes/${c.id}`}
-                className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 hover:bg-black/[0.02]"
-              >
-                <span className="font-medium">{c.name}</span>
-                <span className="text-sm text-[var(--muted)]">{c.whatsapp}</span>
-                <span className="w-full text-xs text-[var(--muted)]">
+              <Link href={`/clientes/${c.id}`} className={`${listRowClass} justify-between`}>
+                <span className="text-base font-semibold md:text-lg">{c.name}</span>
+                <span className="text-base text-[var(--muted)]">{c.whatsapp}</span>
+                <span className="w-full text-sm text-[var(--muted)]">
                   último: {c.lastAppointmentLabel || "—"}
                 </span>
               </Link>

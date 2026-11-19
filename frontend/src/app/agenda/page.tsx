@@ -21,6 +21,8 @@ import {
   PageHeader,
   SkeletonList,
   StatusPill,
+  listPanelClass,
+  listRowClass,
 } from "@/components/ui";
 
 export default function AgendaPage() {
@@ -172,27 +174,29 @@ function DayView({ data, day }: { data: AgendaResponse; day: Date }) {
   }
 
   return (
-    <ul className="divide-y divide-[var(--line)] rounded-lg border border-[var(--line)] bg-[var(--panel)]/70 overflow-hidden">
+    <ul className={listPanelClass}>
       {items.map((item) =>
         item.kind === "block" ? (
-          <li key={`b-${item.b.id}`} className="px-4 py-3 flex gap-4 bg-[var(--blush)]/35 text-[var(--muted)]">
-            <span className="w-14 shrink-0 font-medium text-[var(--ink)]">
+          <li
+            key={`b-${item.b.id}`}
+            className="flex gap-4 bg-[var(--blush)]/35 px-5 py-5 text-base text-[var(--muted)] md:px-6 md:py-6"
+          >
+            <span className="w-16 shrink-0 text-lg font-semibold text-[var(--ink)]">
               {formatTime(item.start)}
             </span>
-            <span>— bloqueio: {item.b.reason} —</span>
+            <span className="text-base">— bloqueio: {item.b.reason} —</span>
           </li>
         ) : (
           <li key={item.a.id}>
-            <Link
-              href={`/agenda/${item.a.id}`}
-              className="px-4 py-3 flex flex-wrap items-center gap-3 hover:bg-black/[0.02] transition"
-            >
-              <span className="w-14 shrink-0 font-medium">{formatTime(item.start)}</span>
-              <span className="flex-1 min-w-[180px]">
+            <Link href={`/agenda/${item.a.id}`} className={listRowClass}>
+              <span className="w-16 shrink-0 text-lg font-semibold tabular-nums">
+                {formatTime(item.start)}
+              </span>
+              <span className="min-w-[180px] flex-1 text-base md:text-lg">
                 {item.a.clientName} · {item.a.procedureName}
               </span>
               <StatusPill status={item.a.status} />
-              <span className="text-xs text-[var(--muted)]">
+              <span className="text-sm text-[var(--muted)]">
                 WA: {item.a.reminderStatus}
               </span>
             </Link>
@@ -206,54 +210,60 @@ function DayView({ data, day }: { data: AgendaResponse; day: Date }) {
 function WeekView({ data, start }: { data: AgendaResponse; start: Date }) {
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
   return (
-    <div className="grid grid-cols-2 md:grid-cols-7 gap-2">
-      {days.map((day) => {
-        const key = toInputDate(day);
-        const appts = data.appointments.filter(
-          (a) => toInputDate(parseLocal(a.startAt)) === key,
-        );
-        const blocks = data.blocks.filter((b) => toInputDate(parseLocal(b.startAt)) === key);
-        return (
-          <div
-            key={key}
-            className="min-h-40 rounded-lg border border-[var(--line)] bg-[var(--panel)]/70 p-2"
-          >
-            <div className="mb-2 flex items-center justify-between">
-              <p className="text-xs font-medium uppercase tracking-wide text-[var(--muted)]">
-                {formatDayHeading(day).split(",")[0]} {day.getDate()}
-              </p>
-              <Link
-                href={`/agenda/novo?data=${key}`}
-                className="text-xs text-[var(--accent)]"
-              >
-                +
-              </Link>
-            </div>
-            <div className="space-y-1">
-              {blocks.map((b) => (
-                <div
-                  key={b.id}
-                  className="rounded px-1.5 py-1 text-[11px] bg-[var(--blush)]/50 text-[var(--muted)]"
-                >
-                  {formatTime(parseLocal(b.startAt))} {b.reason}
-                </div>
-              ))}
-              {appts.map((a) => (
+    <div className="-mx-1 overflow-x-auto px-1">
+      {/*
+        Avoid 7 cramped columns at tablet (~768px): 2 → 4 → 7 by breakpoint.
+        min-w on xl keeps cells readable; scroll if the viewport is still tight.
+      */}
+      <div className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:min-w-[980px] xl:grid-cols-7">
+        {days.map((day) => {
+          const key = toInputDate(day);
+          const appts = data.appointments.filter(
+            (a) => toInputDate(parseLocal(a.startAt)) === key,
+          );
+          const blocks = data.blocks.filter((b) => toInputDate(parseLocal(b.startAt)) === key);
+          return (
+            <div
+              key={key}
+              className="min-h-48 min-w-0 rounded-xl border border-[var(--line)] bg-[var(--panel)]/70 p-3"
+            >
+              <div className="mb-3 flex items-center justify-between gap-1">
+                <p className="truncate text-sm font-medium uppercase tracking-wide text-[var(--muted)]">
+                  {formatDayHeading(day).split(",")[0]} {day.getDate()}
+                </p>
                 <Link
-                  key={a.id}
-                  href={`/agenda/${a.id}`}
-                  className="block rounded px-1.5 py-1 text-[11px] bg-[var(--accent-soft)] hover:brightness-95"
+                  href={`/agenda/novo?data=${key}`}
+                  className="shrink-0 text-base font-medium text-[var(--accent)]"
                 >
-                  {formatTime(parseLocal(a.startAt))} {a.clientName.split(" ")[0]}
+                  +
                 </Link>
-              ))}
-              {appts.length === 0 && blocks.length === 0 ? (
-                <p className="text-[11px] text-[var(--muted)]">—</p>
-              ) : null}
+              </div>
+              <div className="space-y-2">
+                {blocks.map((b) => (
+                  <div
+                    key={b.id}
+                    className="truncate rounded-lg bg-[var(--blush)]/50 px-2.5 py-2 text-sm text-[var(--muted)]"
+                  >
+                    {formatTime(parseLocal(b.startAt))} {b.reason}
+                  </div>
+                ))}
+                {appts.map((a) => (
+                  <Link
+                    key={a.id}
+                    href={`/agenda/${a.id}`}
+                    className="block truncate rounded-lg bg-[var(--accent-soft)] px-2.5 py-2 text-sm font-medium hover:brightness-95"
+                  >
+                    {formatTime(parseLocal(a.startAt))} {a.clientName.split(" ")[0]}
+                  </Link>
+                ))}
+                {appts.length === 0 && blocks.length === 0 ? (
+                  <p className="text-sm text-[var(--muted)]">—</p>
+                ) : null}
+              </div>
             </div>
-          </div>
-        );
-      })}
+          );
+        })}
+      </div>
     </div>
   );
 }
