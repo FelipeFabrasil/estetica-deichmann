@@ -1,4 +1,6 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
+// Default: same-origin (/api → Spring via next.config rewrite). Works for local + Cloudflare tunnel.
+// Override with an absolute URL only when calling the API host directly.
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
 
 export type ApiError = {
   message: string;
