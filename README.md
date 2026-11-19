@@ -42,6 +42,7 @@ API em `http://localhost:8080`.
 |-------|--------|
 | E-mail da dona | `dona@esteticadeichmann.com.br` |
 | Senha | `deichmann123` |
+| Nome | Carol (saudação na Agenda: “Bem-vinda, Carol”) |
 | Profissional | Ana Deichmann (seg–sex 09:00–18:00) |
 
 ### Variáveis úteis
