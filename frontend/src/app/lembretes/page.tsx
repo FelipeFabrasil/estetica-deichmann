@@ -13,6 +13,7 @@ import {
   PageHeader,
   SkeletonList,
   StatusPill,
+  cardClass,
   inputClass,
 } from "@/components/ui";
 
@@ -84,29 +85,26 @@ export default function LembretesPage() {
       ) : null}
 
       {!loading && items.length > 0 ? (
-        <ul className="space-y-3">
+        <ul className="space-y-4">
           {items.map((item) => {
             const start = parseLocal(item.appointmentStartAt);
             return (
-              <li
-                key={item.appointmentId}
-                className="rounded-lg border border-[var(--line)] bg-[var(--panel)]/70 px-4 py-3"
-              >
-                <div className="flex flex-wrap items-center gap-2">
+              <li key={item.appointmentId} className={cardClass}>
+                <div className="flex flex-wrap items-center gap-3">
                   <StatusPill status={item.reminderStatus} />
-                  <span className="font-medium">
+                  <span className="text-base font-semibold md:text-lg">
                     {item.clientName} · {item.procedureName} · {formatDateShort(start)}{" "}
                     {formatTime(start)}
                   </span>
                 </div>
-                <p className="mt-1 text-sm text-[var(--muted)]">
+                <p className="mt-2 text-base text-[var(--muted)]">
                   Envio previsto{" "}
                   {item.reminderScheduledFor
                     ? `${formatDateShort(parseLocal(item.reminderScheduledFor))} ${formatTime(parseLocal(item.reminderScheduledFor))}`
                     : "—"}
                   {item.reminderError ? ` · Erro: ${item.reminderError}` : ""}
                 </p>
-                <div className="mt-3 flex flex-wrap gap-2">
+                <div className="mt-4 flex flex-wrap gap-2.5">
                   {(item.reminderStatus === "falhou" || item.reminderStatus === "pendente") && (
                     <Button
                       variant="secondary"
@@ -118,7 +116,7 @@ export default function LembretesPage() {
                   )}
                   <Link
                     href={`/agenda/${item.appointmentId}`}
-                    className="inline-flex items-center text-sm text-[var(--accent)] underline"
+                    className="inline-flex items-center text-base text-[var(--accent)] underline"
                   >
                     Abrir agendamento
                   </Link>

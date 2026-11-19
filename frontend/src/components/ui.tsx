@@ -12,12 +12,12 @@ export function PageHeader({
   actions?: React.ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+    <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="font-display text-3xl text-[var(--ink)]">{title}</h1>
-        {subtitle ? <p className="mt-1 text-sm text-[var(--muted)]">{subtitle}</p> : null}
+        <h1 className="font-display text-3xl md:text-4xl text-[var(--ink)]">{title}</h1>
+        {subtitle ? <p className="mt-1.5 text-base text-[var(--muted)]">{subtitle}</p> : null}
       </div>
-      {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
+      {actions ? <div className="flex flex-wrap gap-2.5">{actions}</div> : null}
     </div>
   );
 }
@@ -38,7 +38,7 @@ export function Button({
   }[variant];
   return (
     <button
-      className={`inline-flex items-center justify-center rounded-md px-4 py-2 text-sm font-medium transition disabled:opacity-50 ${styles} ${className}`}
+      className={`inline-flex items-center justify-center rounded-lg px-5 py-2.5 text-base font-medium transition disabled:opacity-50 ${styles} ${className}`}
       {...props}
     >
       {children}
@@ -65,7 +65,7 @@ export function ButtonLink({
   return (
     <Link
       href={href}
-      className={`inline-flex items-center justify-center rounded-md px-4 py-2 text-sm font-medium transition ${styles} ${className}`}
+      className={`inline-flex items-center justify-center rounded-lg px-5 py-2.5 text-base font-medium transition ${styles} ${className}`}
     >
       {children}
     </Link>
@@ -84,17 +84,27 @@ export function Field({
   error?: string;
 }) {
   return (
-    <label className="block space-y-1.5">
-      <span className="text-sm text-[var(--ink)]">{label}</span>
+    <label className="block space-y-2">
+      <span className="text-base text-[var(--ink)]">{label}</span>
       {children}
-      {hint ? <span className="block text-xs text-[var(--muted)]">{hint}</span> : null}
-      {error ? <span className="block text-xs text-[var(--danger)]">{error}</span> : null}
+      {hint ? <span className="block text-sm text-[var(--muted)]">{hint}</span> : null}
+      {error ? <span className="block text-sm text-[var(--danger)]">{error}</span> : null}
     </label>
   );
 }
 
 export const inputClass =
-  "w-full rounded-md border border-[var(--line)] bg-white px-3 py-2 text-sm text-[var(--ink)] outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)]";
+  "w-full rounded-lg border border-[var(--line)] bg-white px-4 py-3 text-base text-[var(--ink)] outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)]";
+
+/** Shared list shell for agenda / clientes / procedimentos */
+export const listPanelClass =
+  "divide-y divide-[var(--line)] rounded-xl border border-[var(--line)] bg-[var(--panel)]/70 overflow-hidden";
+
+export const listRowClass =
+  "flex flex-wrap items-center gap-3 px-5 py-5 md:px-6 md:py-6 hover:bg-black/[0.02] transition";
+
+export const cardClass =
+  "rounded-xl border border-[var(--line)] bg-[var(--panel)]/70 px-5 py-5 md:px-6 md:py-6";
 
 export function StatusPill({ status }: { status: string }) {
   const tone =
@@ -106,7 +116,7 @@ export function StatusPill({ status }: { status: string }) {
           ? "bg-amber-100 text-amber-900"
           : "bg-stone-100 text-stone-700";
   return (
-    <span className={`inline-flex rounded-md px-2 py-0.5 text-xs font-medium ${tone}`}>
+    <span className={`inline-flex rounded-lg px-2.5 py-1 text-sm font-medium ${tone}`}>
       {status}
     </span>
   );
@@ -120,9 +130,9 @@ export function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="rounded-lg border border-dashed border-[var(--line)] px-6 py-12 text-center">
-      <p className="text-[var(--muted)]">{message}</p>
-      {action ? <div className="mt-4 flex justify-center">{action}</div> : null}
+    <div className="rounded-xl border border-dashed border-[var(--line)] px-8 py-16 text-center">
+      <p className="text-base text-[var(--muted)]">{message}</p>
+      {action ? <div className="mt-5 flex justify-center">{action}</div> : null}
     </div>
   );
 }
@@ -134,14 +144,14 @@ export function Alert({ children, tone = "warn" }: { children: React.ReactNode; 
       : tone === "ok"
         ? "border-emerald-200 bg-emerald-50 text-emerald-900"
         : "border-amber-200 bg-amber-50 text-amber-950";
-  return <div className={`rounded-md border px-4 py-3 text-sm ${cls}`}>{children}</div>;
+  return <div className={`rounded-lg border px-5 py-4 text-base ${cls}`}>{children}</div>;
 }
 
 export function SkeletonList() {
   return (
-    <div className="space-y-3 animate-pulse">
+    <div className="space-y-4 animate-pulse">
       {[1, 2, 3, 4].map((i) => (
-        <div key={i} className="h-14 rounded-md bg-black/[0.05]" />
+        <div key={i} className="h-20 rounded-xl bg-black/[0.05]" />
       ))}
     </div>
   );

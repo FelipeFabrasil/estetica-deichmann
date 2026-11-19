@@ -12,6 +12,7 @@ import {
   PageHeader,
   SkeletonList,
   StatusPill,
+  cardClass,
 } from "@/components/ui";
 
 export default function ClienteDetailPage() {
@@ -58,20 +59,20 @@ export default function ClienteDetailPage() {
           action={<ButtonLink href={`/agenda/novo?cliente=${id}`}>Agendar</ButtonLink>}
         />
       ) : (
-        <ul className="space-y-3">
+        <ul className="space-y-4">
           {client.history.map((h) => (
-            <li
-              key={h.appointmentId}
-              className="rounded-lg border border-[var(--line)] bg-[var(--panel)]/70 px-4 py-3"
-            >
-              <div className="flex flex-wrap items-center gap-2 justify-between">
-                <Link href={`/agenda/${h.appointmentId}`} className="font-medium hover:underline">
+            <li key={h.appointmentId} className={cardClass}>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <Link
+                  href={`/agenda/${h.appointmentId}`}
+                  className="text-base font-semibold hover:underline md:text-lg"
+                >
                   {h.startAt} · {h.procedureName}
                 </Link>
                 <StatusPill status={h.status} />
               </div>
               {h.treatmentNotes || h.nextRecommendation ? (
-                <p className="mt-2 text-sm text-[var(--muted)]">
+                <p className="mt-2.5 text-base text-[var(--muted)]">
                   Anotações: {h.treatmentNotes || "—"} | Próxima: {h.nextRecommendation || "—"}
                 </p>
               ) : null}
