@@ -26,7 +26,8 @@ app:
     secret: ${JWT_SECRET:estetica-deichmann-dev-secret-change-me-32chars-min}
     expiration-ms: ${JWT_EXPIRATION_MS:86400000}
   cors:
-    allowed-origins: ${CORS_ORIGINS:http://localhost:3000}
+    # Comma-separated origin patterns (* wildcards ok). Includes Cloudflare quick tunnels for mobile demos.
+    allowed-origins: ${CORS_ORIGINS:http://localhost:3000,http://127.0.0.1:3000,https://*.trycloudflare.com}
   seed:
     owner-email: ${SEED_OWNER_EMAIL:dona@esteticadeichmann.com.br}
     owner-password: ${SEED_OWNER_PASSWORD:deichmann123}

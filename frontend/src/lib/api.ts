@@ -1,4 +1,8 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
+// Empty = same-origin (Next.js rewrites /api → Spring). Set NEXT_PUBLIC_API_URL for direct API.
+const API_URL =
+  process.env.NEXT_PUBLIC_API_URL === undefined
+    ? "http://localhost:8080"
+    : process.env.NEXT_PUBLIC_API_URL;
 
 export type ApiError = {
   message: string;
