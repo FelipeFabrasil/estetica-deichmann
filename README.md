@@ -1,6 +1,10 @@
 # Estética Deichmann
 
-MVP interno de **agenda, clientes e procedimentos** para a dona da Estética Deichmann, com lembrete WhatsApp 24h antes via Evolution API.
+MVP interno de **agenda, clientes e procedimentos** para a dona da Estética Deichmann, com WhatsApp via Evolution API:
+
+- lembrete de agendamento **24h antes**
+- felicitações de **aniversário** (job diário)
+- **campanhas / ofertas** manuais
 
 Stack: **Spring Boot + PostgreSQL + Spring Security + Scheduler** · **Next.js (PT-BR)** · Evolution API (stub se env ausente).
 
@@ -44,18 +48,37 @@ API em `http://localhost:8080`.
 | Senha | `deichmann123` |
 | Nome | Carol (saudação na Agenda: “Bem-vinda, Carol”) |
 | Profissional | Ana Deichmann (seg–sex 09:00–18:00) |
+| Template aniversário | PT-BR com Carol / Estética Deichmann (`{nome}`) |
 
-### Variáveis úteis
+### Evolution API (WhatsApp)
 
-Ver `backend/.env.example`. Evolution:
+Configure no ambiente ou em `backend/.env.example`:
 
-```bash
-export EVOLUTION_API_URL=https://sua-evolution
-export EVOLUTION_API_KEY=...
-export EVOLUTION_INSTANCE=...
-```
+| Variável | Descrição |
+|----------|-----------|
+| `EVOLUTION_API_URL` | Base URL da Evolution (ex.: `https://evolution.exemplo.com`) |
+| `EVOLUTION_API_KEY` | API key (`apikey` header) |
+| `EVOLUTION_INSTANCE` | Nome da instância WhatsApp |
 
-Sem essas variáveis, o envio de WhatsApp **simula sucesso (stub)** e registra log.
+Comportamento:
+
+- **Todas preenchidas** → envio real via `POST /message/sendText/{instance}`.
+- **Qualquer uma vazia** → **modo stub**: loga a mensagem, marca envio como sucesso e grava nota `stub: Evolution API não configurada` (lembretes, aniversários e campanhas).
+
+Cron opcional:
+
+| Variável | Default | Uso |
+|----------|---------|-----|
+| `REMINDER_CRON` | `0 */5 * * * *` | Lembretes 24h (a cada 5 min) |
+| `BIRTHDAY_CRON` | `0 0 9 * * *` | Aniversários (09:00 America/Sao_Paulo) |
+
+### Testar em stub mode
+
+1. Deixe `EVOLUTION_*` vazias (padrão).
+2. Suba API + frontend.
+3. **Lembretes 24h**: crie agendamento com início ~25h à frente; aguarde o job ou acompanhe em `/lembretes`.
+4. **Aniversários**: cadastre cliente com `birthDate` = hoje → em `/lembretes` aba Aniversários clique **Rodar agora (hoje)** (ou espere o cron) → status `enviado` + nota stub.
+5. **Campanhas**: `/campanhas/nova` → escreva mensagem, escolha todas/selecionadas → envio imediato; detalhe mostra resultados/falhas (no stub, sucesso simulado).
 
 ## Frontend
 
@@ -84,10 +107,12 @@ Só defina `NEXT_PUBLIC_API_URL=http://localhost:8080` se quiser falar com a API
 - 1 profissional (recurso da agenda)
 - Clientes, procedimentos, agendamentos com conflito
 - Registro de atendimento (anotações + recomendação)
-- Status de lembrete WhatsApp + tela de falhas / reenvio
+- Lembrete WhatsApp 24h + tela de falhas / reenvio
+- Aniversário WhatsApp diário + template editável
+- Campanhas / ofertas manuais (público total ou selecionado)
 - **Sem** financeiro
 
-Telas: `/login`, `/agenda`, `/clientes`, `/procedimentos`, `/profissional`, `/lembretes` (detalhes no doc de telas do projeto).
+Telas: `/login`, `/agenda`, `/clientes`, `/procedimentos`, `/profissional`, `/lembretes` (24h + aniversários), `/campanhas`.
 
 ## API (resumo)
 
@@ -100,7 +125,13 @@ Telas: `/login`, `/agenda`, `/clientes`, `/procedimentos`, `/profissional`, `/le
 | GET | `/api/appointments/agenda?from=&to=` | Agenda |
 | POST/PUT | `/api/appointments` | Criar / remarcar |
 | POST | `/api/appointments/{id}/confirm\|complete\|cancel\|no-show` | Status |
-| GET | `/api/reminders` | Lembretes WA |
-| POST | `/api/reminders/{id}/resend` | Reenviar |
+| GET | `/api/reminders` | Lembretes WA 24h |
+| POST | `/api/reminders/{id}/resend` | Reenviar lembrete |
+| GET/PUT | `/api/birthdays/template` | Template aniversário |
+| GET | `/api/birthdays` | Envios de aniversário |
+| POST | `/api/birthdays/run` | Disparar job de hoje |
+| POST | `/api/birthdays/{id}/resend` | Reenviar aniversário |
+| GET/POST | `/api/campaigns` | Listar / criar+enviar campanha |
+| GET | `/api/campaigns/{id}` | Detalhe + destinatárias |
 
-Job Spring (`app.reminder.cron`, default a cada 5 min) envia lembretes com `reminderScheduledFor <= agora`.
+Jobs Spring: `app.reminder.cron` (24h) e `app.birthday.cron` (aniversários).

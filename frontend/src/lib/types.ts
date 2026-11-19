@@ -116,3 +116,56 @@ export type ReminderItem = {
   reminderError?: string | null;
   reminderSentAt?: string | null;
 };
+
+export type MessageTemplate = {
+  code: string;
+  body: string;
+  updatedAt?: string | null;
+};
+
+export type BirthdaySend = {
+  id: string;
+  clientId: string;
+  clientName: string;
+  clientWhatsapp: string;
+  year: number;
+  status: ReminderStatus;
+  messageBody: string;
+  error?: string | null;
+  sentAt?: string | null;
+  createdAt?: string | null;
+};
+
+export type CampaignSummary = {
+  id: string;
+  title: string;
+  messageBody: string;
+  procedureId?: string | null;
+  procedureName?: string | null;
+  totalRecipients: number;
+  sentCount: number;
+  failedCount: number;
+  pendingCount: number;
+  createdAt?: string | null;
+};
+
+export type CampaignRecipient = {
+  id: string;
+  clientId: string;
+  clientName: string;
+  clientWhatsapp: string;
+  status: ReminderStatus;
+  messageBody: string;
+  error?: string | null;
+  sentAt?: string | null;
+};
+
+export type CampaignDetail = {
+  id: string;
+  title: string;
+  messageBody: string;
+  procedureId?: string | null;
+  procedureName?: string | null;
+  createdAt?: string | null;
+  recipients: CampaignRecipient[];
+};

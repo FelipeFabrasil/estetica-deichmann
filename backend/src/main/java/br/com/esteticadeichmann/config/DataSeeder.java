@@ -1,10 +1,13 @@
 package br.com.esteticadeichmann.config;
 
+import br.com.esteticadeichmann.domain.MessageTemplate;
 import br.com.esteticadeichmann.domain.OwnerUser;
 import br.com.esteticadeichmann.domain.Professional;
 import br.com.esteticadeichmann.domain.WorkHours;
+import br.com.esteticadeichmann.repository.MessageTemplateRepository;
 import br.com.esteticadeichmann.repository.OwnerUserRepository;
 import br.com.esteticadeichmann.repository.ProfessionalRepository;
+import br.com.esteticadeichmann.web.dto.MessageDtos;
 import java.time.LocalTime;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,16 +24,19 @@ public class DataSeeder implements ApplicationRunner {
 
     private final OwnerUserRepository ownerUserRepository;
     private final ProfessionalRepository professionalRepository;
+    private final MessageTemplateRepository messageTemplateRepository;
     private final PasswordEncoder passwordEncoder;
     private final AppProperties properties;
 
     public DataSeeder(
             OwnerUserRepository ownerUserRepository,
             ProfessionalRepository professionalRepository,
+            MessageTemplateRepository messageTemplateRepository,
             PasswordEncoder passwordEncoder,
             AppProperties properties) {
         this.ownerUserRepository = ownerUserRepository;
         this.professionalRepository = professionalRepository;
+        this.messageTemplateRepository = messageTemplateRepository;
         this.passwordEncoder = passwordEncoder;
         this.properties = properties;
     }
@@ -40,6 +46,18 @@ public class DataSeeder implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         seedOwner();
         seedProfessional();
+        seedBirthdayTemplate();
+    }
+
+    private void seedBirthdayTemplate() {
+        if (messageTemplateRepository.findByCodeIgnoreCase(MessageDtos.BIRTHDAY_TEMPLATE_CODE).isPresent()) {
+            return;
+        }
+        MessageTemplate template = new MessageTemplate();
+        template.setCode(MessageDtos.BIRTHDAY_TEMPLATE_CODE);
+        template.setBody(MessageDtos.DEFAULT_BIRTHDAY_BODY);
+        messageTemplateRepository.save(template);
+        log.info("Template de aniversário WhatsApp criado");
     }
 
     private void seedOwner() {

@@ -12,6 +12,7 @@ const nav = [
   { href: "/procedimentos", label: "Procedimentos" },
   { href: "/profissional", label: "Profissional" },
   { href: "/lembretes", label: "Lembretes" },
+  { href: "/campanhas", label: "Campanhas" },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -103,14 +104,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-7 md:px-10 md:py-10">
           {children}
         </main>
-        <nav className="sticky bottom-0 grid grid-cols-5 gap-1 border-t border-[var(--line)] bg-[var(--panel)]/95 px-2 py-2.5 backdrop-blur md:hidden">
+        <nav className="sticky bottom-0 flex gap-1 overflow-x-auto border-t border-[var(--line)] bg-[var(--panel)]/95 px-2 py-2.5 backdrop-blur md:hidden">
           {nav.map((item) => {
             const active = pathname.startsWith(item.href);
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`rounded-lg py-2.5 text-center text-xs ${
+                className={`shrink-0 rounded-lg px-3 py-2.5 text-center text-xs ${
                   active ? "bg-[var(--accent-soft)] font-medium text-[var(--ink)]" : "text-[var(--muted)]"
                 }`}
               >
