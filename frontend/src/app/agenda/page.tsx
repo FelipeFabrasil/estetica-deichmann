@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
+import { useAuth } from "@/components/AuthProvider";
 import { api } from "@/lib/api";
 import type { AgendaResponse } from "@/lib/types";
 import {
@@ -25,12 +26,19 @@ import {
   listRowClass,
 } from "@/components/ui";
 
+function firstName(fullName?: string | null): string {
+  if (!fullName?.trim()) return "Carol";
+  return fullName.trim().split(/\s+/)[0];
+}
+
 export default function AgendaPage() {
+  const { user } = useAuth();
   const search = useSearchParams();
   const router = useRouter();
   const vista = search.get("vista") === "semana" ? "semana" : "dia";
   const dateParam = search.get("data");
   const current = dateParam ? parseLocal(`${dateParam}T12:00:00`) : new Date();
+  const welcomeName = firstName(user?.name);
 
   const [data, setData] = useState<AgendaResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -72,6 +80,9 @@ export default function AgendaPage() {
 
   return (
     <div className="animate-fade">
+      <p className="font-display mb-2 text-2xl text-[var(--ink)] md:text-3xl">
+        Bem-vinda, {welcomeName}
+      </p>
       <PageHeader
         title="Agenda"
         subtitle={

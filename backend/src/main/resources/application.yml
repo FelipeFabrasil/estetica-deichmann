@@ -31,7 +31,7 @@ app:
   seed:
     owner-email: ${SEED_OWNER_EMAIL:dona@esteticadeichmann.com.br}
     owner-password: ${SEED_OWNER_PASSWORD:deichmann123}
-    owner-name: ${SEED_OWNER_NAME:Dona Deichmann}
+    owner-name: ${SEED_OWNER_NAME:Carol}
     professional-name: ${SEED_PROFESSIONAL_NAME:Ana Deichmann}
   evolution:
     base-url: ${EVOLUTION_API_URL:}

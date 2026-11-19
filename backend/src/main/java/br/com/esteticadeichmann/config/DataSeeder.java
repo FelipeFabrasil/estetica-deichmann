@@ -44,15 +44,23 @@ public class DataSeeder implements ApplicationRunner {
 
     private void seedOwner() {
         String email = properties.getSeed().getOwnerEmail();
-        if (ownerUserRepository.existsByEmailIgnoreCase(email)) {
+        String desiredName = properties.getSeed().getOwnerName();
+        var existing = ownerUserRepository.findByEmailIgnoreCase(email);
+        if (existing.isPresent()) {
+            OwnerUser owner = existing.get();
+            if (desiredName != null && !desiredName.equals(owner.getName())) {
+                owner.setName(desiredName);
+                ownerUserRepository.save(owner);
+                log.info("Nome da dona seed atualizado para: {}", desiredName);
+            }
             return;
         }
         OwnerUser owner = new OwnerUser();
         owner.setEmail(email);
-        owner.setName(properties.getSeed().getOwnerName());
+        owner.setName(desiredName);
         owner.setPasswordHash(passwordEncoder.encode(properties.getSeed().getOwnerPassword()));
         ownerUserRepository.save(owner);
-        log.info("Usuário dona seed criado: {}", email);
+        log.info("Usuário dona seed criado: {} ({})", email, desiredName);
     }
 
     private void seedProfessional() {
