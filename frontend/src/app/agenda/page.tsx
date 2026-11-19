@@ -210,54 +210,60 @@ function DayView({ data, day }: { data: AgendaResponse; day: Date }) {
 function WeekView({ data, start }: { data: AgendaResponse; start: Date }) {
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
   return (
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-7 md:gap-3">
-      {days.map((day) => {
-        const key = toInputDate(day);
-        const appts = data.appointments.filter(
-          (a) => toInputDate(parseLocal(a.startAt)) === key,
-        );
-        const blocks = data.blocks.filter((b) => toInputDate(parseLocal(b.startAt)) === key);
-        return (
-          <div
-            key={key}
-            className="min-h-48 rounded-xl border border-[var(--line)] bg-[var(--panel)]/70 p-3 md:p-3.5"
-          >
-            <div className="mb-3 flex items-center justify-between gap-1">
-              <p className="text-sm font-medium uppercase tracking-wide text-[var(--muted)]">
-                {formatDayHeading(day).split(",")[0]} {day.getDate()}
-              </p>
-              <Link
-                href={`/agenda/novo?data=${key}`}
-                className="text-base font-medium text-[var(--accent)]"
-              >
-                +
-              </Link>
-            </div>
-            <div className="space-y-2">
-              {blocks.map((b) => (
-                <div
-                  key={b.id}
-                  className="rounded-lg bg-[var(--blush)]/50 px-2.5 py-2 text-sm text-[var(--muted)]"
-                >
-                  {formatTime(parseLocal(b.startAt))} {b.reason}
-                </div>
-              ))}
-              {appts.map((a) => (
+    <div className="-mx-1 overflow-x-auto px-1">
+      {/*
+        Avoid 7 cramped columns at tablet (~768px): 2 → 4 → 7 by breakpoint.
+        min-w on xl keeps cells readable; scroll if the viewport is still tight.
+      */}
+      <div className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:min-w-[980px] xl:grid-cols-7">
+        {days.map((day) => {
+          const key = toInputDate(day);
+          const appts = data.appointments.filter(
+            (a) => toInputDate(parseLocal(a.startAt)) === key,
+          );
+          const blocks = data.blocks.filter((b) => toInputDate(parseLocal(b.startAt)) === key);
+          return (
+            <div
+              key={key}
+              className="min-h-48 min-w-0 rounded-xl border border-[var(--line)] bg-[var(--panel)]/70 p-3"
+            >
+              <div className="mb-3 flex items-center justify-between gap-1">
+                <p className="truncate text-sm font-medium uppercase tracking-wide text-[var(--muted)]">
+                  {formatDayHeading(day).split(",")[0]} {day.getDate()}
+                </p>
                 <Link
-                  key={a.id}
-                  href={`/agenda/${a.id}`}
-                  className="block rounded-lg bg-[var(--accent-soft)] px-2.5 py-2 text-sm font-medium hover:brightness-95"
+                  href={`/agenda/novo?data=${key}`}
+                  className="shrink-0 text-base font-medium text-[var(--accent)]"
                 >
-                  {formatTime(parseLocal(a.startAt))} {a.clientName.split(" ")[0]}
+                  +
                 </Link>
-              ))}
-              {appts.length === 0 && blocks.length === 0 ? (
-                <p className="text-sm text-[var(--muted)]">—</p>
-              ) : null}
+              </div>
+              <div className="space-y-2">
+                {blocks.map((b) => (
+                  <div
+                    key={b.id}
+                    className="truncate rounded-lg bg-[var(--blush)]/50 px-2.5 py-2 text-sm text-[var(--muted)]"
+                  >
+                    {formatTime(parseLocal(b.startAt))} {b.reason}
+                  </div>
+                ))}
+                {appts.map((a) => (
+                  <Link
+                    key={a.id}
+                    href={`/agenda/${a.id}`}
+                    className="block truncate rounded-lg bg-[var(--accent-soft)] px-2.5 py-2 text-sm font-medium hover:brightness-95"
+                  >
+                    {formatTime(parseLocal(a.startAt))} {a.clientName.split(" ")[0]}
+                  </Link>
+                ))}
+                {appts.length === 0 && blocks.length === 0 ? (
+                  <p className="text-sm text-[var(--muted)]">—</p>
+                ) : null}
+              </div>
             </div>
-          </div>
-        );
-      })}
+          );
+        })}
+      </div>
     </div>
   );
 }
