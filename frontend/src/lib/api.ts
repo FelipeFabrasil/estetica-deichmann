@@ -1,8 +1,6 @@
-// Empty = same-origin (Next.js rewrites /api → Spring). Set NEXT_PUBLIC_API_URL for direct API.
-const API_URL =
-  process.env.NEXT_PUBLIC_API_URL === undefined
-    ? "http://localhost:8080"
-    : process.env.NEXT_PUBLIC_API_URL;
+// Default: same-origin (/api → Spring via next.config rewrite). Works for local + Cloudflare tunnel.
+// Override with an absolute URL only when calling the API host directly.
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
 
 export type ApiError = {
   message: string;

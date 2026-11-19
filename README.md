@@ -67,7 +67,15 @@ npm run dev
 
 App em `http://localhost:3000` → login → Agenda.
 
-`NEXT_PUBLIC_API_URL` padrão: `http://localhost:8080`.
+Por padrão o frontend chama **same-origin** `/api/*` (rewrite no Next → Spring). Assim login/agenda funcionam no tunnel Cloudflare sem apontar para `localhost` no celular.
+
+```bash
+# frontend/.env.local — deixe vazio (ou copie .env.example)
+NEXT_PUBLIC_API_URL=
+BACKEND_URL=http://127.0.0.1:8080
+```
+
+Só defina `NEXT_PUBLIC_API_URL=http://localhost:8080` se quiser falar com a API **direto** (sem proxy).
 
 ## Escopo MVP
 
