@@ -12,6 +12,7 @@ public class AppProperties {
     private final Seed seed = new Seed();
     private final Evolution evolution = new Evolution();
     private final Reminder reminder = new Reminder();
+    private final Birthday birthday = new Birthday();
 
     public Jwt getJwt() {
         return jwt;
@@ -31,6 +32,10 @@ public class AppProperties {
 
     public Reminder getReminder() {
         return reminder;
+    }
+
+    public Birthday getBirthday() {
+        return birthday;
     }
 
     public static class Jwt {
@@ -159,6 +164,18 @@ public class AppProperties {
 
         public void setLookAheadHours(int lookAheadHours) {
             this.lookAheadHours = lookAheadHours;
+        }
+    }
+
+    public static class Birthday {
+        private String cron = "0 0 9 * * *";
+
+        public String getCron() {
+            return cron;
+        }
+
+        public void setCron(String cron) {
+            this.cron = cron;
         }
     }
 }

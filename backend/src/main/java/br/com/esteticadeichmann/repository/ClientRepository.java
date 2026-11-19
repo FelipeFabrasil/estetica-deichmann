@@ -18,4 +18,13 @@ public interface ClientRepository extends JpaRepository<Client, UUID> {
     List<Client> search(@Param("q") String q);
 
     List<Client> findAllByOrderByNameAsc();
+
+    @Query("""
+            SELECT c FROM Client c
+            WHERE c.birthDate IS NOT NULL
+              AND month(c.birthDate) = :month
+              AND day(c.birthDate) = :day
+            ORDER BY c.name ASC
+            """)
+    List<Client> findByBirthdayMonthAndDay(@Param("month") int month, @Param("day") int day);
 }

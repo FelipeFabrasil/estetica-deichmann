@@ -40,6 +40,9 @@ app:
   reminder:
     cron: ${REMINDER_CRON:0 */5 * * * *}
     look-ahead-hours: 24
+  birthday:
+    # Daily 09:00 America/Sao_Paulo
+    cron: ${BIRTHDAY_CRON:0 0 9 * * *}
 
 logging:
   level:
