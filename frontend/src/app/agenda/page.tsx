@@ -1,0 +1,259 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import { useSearchParams, useRouter } from "next/navigation";
+import { api } from "@/lib/api";
+import type { AgendaResponse } from "@/lib/types";
+import {
+  addDays,
+  formatDayHeading,
+  formatTime,
+  parseLocal,
+  startOfWeek,
+  toInputDate,
+} from "@/lib/format";
+import {
+  Alert,
+  Button,
+  ButtonLink,
+  EmptyState,
+  PageHeader,
+  SkeletonList,
+  StatusPill,
+} from "@/components/ui";
+
+export default function AgendaPage() {
+  const search = useSearchParams();
+  const router = useRouter();
+  const vista = search.get("vista") === "semana" ? "semana" : "dia";
+  const dateParam = search.get("data");
+  const current = dateParam ? parseLocal(`${dateParam}T12:00:00`) : new Date();
+
+  const [data, setData] = useState<AgendaResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const range = useMemo(() => {
+    if (vista === "semana") {
+      const start = startOfWeek(current);
+      return { from: toInputDate(start), to: toInputDate(addDays(start, 6)), start };
+    }
+    return { from: toInputDate(current), to: toInputDate(current), start: current };
+  }, [vista, dateParam]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function setDate(d: Date, nextVista = vista) {
+    const q = new URLSearchParams();
+    q.set("data", toInputDate(d));
+    if (nextVista === "semana") q.set("vista", "semana");
+    router.push(`/agenda?${q.toString()}`);
+  }
+
+  async function load() {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await api<AgendaResponse>(
+        `/api/appointments/agenda?from=${range.from}&to=${range.to}`,
+      );
+      setData(res);
+    } catch {
+      setError("Não foi possível carregar a agenda");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    load();
+  }, [range.from, range.to]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return (
+    <div className="animate-fade">
+      <PageHeader
+        title="Agenda"
+        subtitle={
+          vista === "semana"
+            ? `Semana ${formatDayHeading(range.start).replace(/^[^,]+, /, "")} – ${formatDayHeading(addDays(range.start, 6)).replace(/^[^,]+, /, "")}`
+            : formatDayHeading(current)
+        }
+        actions={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() =>
+                setDate(addDays(vista === "semana" ? range.start : current, vista === "semana" ? -7 : -1))
+              }
+            >
+              ◀
+            </Button>
+            <Button variant="secondary" onClick={() => setDate(new Date())}>
+              Hoje
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() =>
+                setDate(addDays(vista === "semana" ? range.start : current, vista === "semana" ? 7 : 1))
+              }
+            >
+              ▶
+            </Button>
+            <Button
+              variant={vista === "dia" ? "primary" : "secondary"}
+              onClick={() => setDate(current, "dia")}
+            >
+              Dia
+            </Button>
+            <Button
+              variant={vista === "semana" ? "primary" : "secondary"}
+              onClick={() => setDate(current, "semana")}
+            >
+              Semana
+            </Button>
+            <ButtonLink href="/agenda/novo">+ Novo</ButtonLink>
+          </>
+        }
+      />
+
+      {data && data.failedRemindersCount > 0 ? (
+        <div className="mb-4">
+          <Alert tone="error">
+            {data.failedRemindersCount} lembrete(s) WhatsApp falhou.{" "}
+            <Link href="/lembretes?status=falhou" className="underline">
+              Ver lembretes
+            </Link>
+          </Alert>
+        </div>
+      ) : null}
+
+      {loading ? <SkeletonList /> : null}
+      {error ? (
+        <Alert tone="error">
+          {error}{" "}
+          <button type="button" className="underline" onClick={load}>
+            Tentar de novo
+          </button>
+        </Alert>
+      ) : null}
+
+      {!loading && !error && data && vista === "dia" ? (
+        <DayView data={data} day={current} />
+      ) : null}
+      {!loading && !error && data && vista === "semana" ? (
+        <WeekView data={data} start={range.start} />
+      ) : null}
+    </div>
+  );
+}
+
+function DayView({ data, day }: { data: AgendaResponse; day: Date }) {
+  const items = [
+    ...data.appointments.map((a) => ({
+      kind: "appt" as const,
+      start: parseLocal(a.startAt),
+      end: parseLocal(a.endAt),
+      a,
+    })),
+    ...data.blocks.map((b) => ({
+      kind: "block" as const,
+      start: parseLocal(b.startAt),
+      end: parseLocal(b.endAt),
+      b,
+    })),
+  ].sort((x, y) => x.start.getTime() - y.start.getTime());
+
+  if (items.length === 0) {
+    return (
+      <EmptyState
+        message="Nenhum horário neste dia"
+        action={<ButtonLink href={`/agenda/novo?data=${toInputDate(day)}`}>Novo agendamento</ButtonLink>}
+      />
+    );
+  }
+
+  return (
+    <ul className="divide-y divide-[var(--line)] rounded-lg border border-[var(--line)] bg-[var(--panel)]/70 overflow-hidden">
+      {items.map((item) =>
+        item.kind === "block" ? (
+          <li key={`b-${item.b.id}`} className="px-4 py-3 flex gap-4 bg-[var(--blush)]/35 text-[var(--muted)]">
+            <span className="w-14 shrink-0 font-medium text-[var(--ink)]">
+              {formatTime(item.start)}
+            </span>
+            <span>— bloqueio: {item.b.reason} —</span>
+          </li>
+        ) : (
+          <li key={item.a.id}>
+            <Link
+              href={`/agenda/${item.a.id}`}
+              className="px-4 py-3 flex flex-wrap items-center gap-3 hover:bg-black/[0.02] transition"
+            >
+              <span className="w-14 shrink-0 font-medium">{formatTime(item.start)}</span>
+              <span className="flex-1 min-w-[180px]">
+                {item.a.clientName} · {item.a.procedureName}
+              </span>
+              <StatusPill status={item.a.status} />
+              <span className="text-xs text-[var(--muted)]">
+                WA: {item.a.reminderStatus}
+              </span>
+            </Link>
+          </li>
+        ),
+      )}
+    </ul>
+  );
+}
+
+function WeekView({ data, start }: { data: AgendaResponse; start: Date }) {
+  const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
+  return (
+    <div className="grid grid-cols-2 md:grid-cols-7 gap-2">
+      {days.map((day) => {
+        const key = toInputDate(day);
+        const appts = data.appointments.filter(
+          (a) => toInputDate(parseLocal(a.startAt)) === key,
+        );
+        const blocks = data.blocks.filter((b) => toInputDate(parseLocal(b.startAt)) === key);
+        return (
+          <div
+            key={key}
+            className="min-h-40 rounded-lg border border-[var(--line)] bg-[var(--panel)]/70 p-2"
+          >
+            <div className="mb-2 flex items-center justify-between">
+              <p className="text-xs font-medium uppercase tracking-wide text-[var(--muted)]">
+                {formatDayHeading(day).split(",")[0]} {day.getDate()}
+              </p>
+              <Link
+                href={`/agenda/novo?data=${key}`}
+                className="text-xs text-[var(--accent)]"
+              >
+                +
+              </Link>
+            </div>
+            <div className="space-y-1">
+              {blocks.map((b) => (
+                <div
+                  key={b.id}
+                  className="rounded px-1.5 py-1 text-[11px] bg-[var(--blush)]/50 text-[var(--muted)]"
+                >
+                  {formatTime(parseLocal(b.startAt))} {b.reason}
+                </div>
+              ))}
+              {appts.map((a) => (
+                <Link
+                  key={a.id}
+                  href={`/agenda/${a.id}`}
+                  className="block rounded px-1.5 py-1 text-[11px] bg-[var(--accent-soft)] hover:brightness-95"
+                >
+                  {formatTime(parseLocal(a.startAt))} {a.clientName.split(" ")[0]}
+                </Link>
+              ))}
+              {appts.length === 0 && blocks.length === 0 ? (
+                <p className="text-[11px] text-[var(--muted)]">—</p>
+              ) : null}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}

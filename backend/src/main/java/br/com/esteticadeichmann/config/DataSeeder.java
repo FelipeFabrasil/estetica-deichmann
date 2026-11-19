@@ -1,0 +1,76 @@
+package br.com.esteticadeichmann.config;
+
+import br.com.esteticadeichmann.domain.OwnerUser;
+import br.com.esteticadeichmann.domain.Professional;
+import br.com.esteticadeichmann.domain.WorkHours;
+import br.com.esteticadeichmann.repository.OwnerUserRepository;
+import br.com.esteticadeichmann.repository.ProfessionalRepository;
+import java.time.LocalTime;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+@Component
+public class DataSeeder implements ApplicationRunner {
+
+    private static final Logger log = LoggerFactory.getLogger(DataSeeder.class);
+
+    private final OwnerUserRepository ownerUserRepository;
+    private final ProfessionalRepository professionalRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final AppProperties properties;
+
+    public DataSeeder(
+            OwnerUserRepository ownerUserRepository,
+            ProfessionalRepository professionalRepository,
+            PasswordEncoder passwordEncoder,
+            AppProperties properties) {
+        this.ownerUserRepository = ownerUserRepository;
+        this.professionalRepository = professionalRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.properties = properties;
+    }
+
+    @Override
+    @Transactional
+    public void run(ApplicationArguments args) {
+        seedOwner();
+        seedProfessional();
+    }
+
+    private void seedOwner() {
+        String email = properties.getSeed().getOwnerEmail();
+        if (ownerUserRepository.existsByEmailIgnoreCase(email)) {
+            return;
+        }
+        OwnerUser owner = new OwnerUser();
+        owner.setEmail(email);
+        owner.setName(properties.getSeed().getOwnerName());
+        owner.setPasswordHash(passwordEncoder.encode(properties.getSeed().getOwnerPassword()));
+        ownerUserRepository.save(owner);
+        log.info("Usuário dona seed criado: {}", email);
+    }
+
+    private void seedProfessional() {
+        if (professionalRepository.count() > 0) {
+            return;
+        }
+        Professional professional = new Professional();
+        professional.setName(properties.getSeed().getProfessionalName());
+        for (int day = 1; day <= 5; day++) {
+            WorkHours hours = new WorkHours();
+            hours.setProfessional(professional);
+            hours.setDayOfWeek(day);
+            hours.setStartTime(LocalTime.of(9, 0));
+            hours.setEndTime(LocalTime.of(18, 0));
+            hours.setActive(true);
+            professional.getWorkHours().add(hours);
+        }
+        professionalRepository.save(professional);
+        log.info("Profissional seed criado: {}", professional.getName());
+    }
+}

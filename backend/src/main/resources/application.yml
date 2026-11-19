@@ -1,0 +1,45 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: estetica-deichmann-api
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/estetica_deichmann}
+    username: ${DATABASE_USER:deichmann}
+    password: ${DATABASE_PASSWORD:deichmann}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: America/Sao_Paulo
+  jackson:
+    time-zone: America/Sao_Paulo
+    serialization:
+      write-dates-as-timestamps: false
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:estetica-deichmann-dev-secret-change-me-32chars-min}
+    expiration-ms: ${JWT_EXPIRATION_MS:86400000}
+  cors:
+    allowed-origins: ${CORS_ORIGINS:http://localhost:3000}
+  seed:
+    owner-email: ${SEED_OWNER_EMAIL:dona@esteticadeichmann.com.br}
+    owner-password: ${SEED_OWNER_PASSWORD:deichmann123}
+    owner-name: ${SEED_OWNER_NAME:Dona Deichmann}
+    professional-name: ${SEED_PROFESSIONAL_NAME:Ana Deichmann}
+  evolution:
+    base-url: ${EVOLUTION_API_URL:}
+    api-key: ${EVOLUTION_API_KEY:}
+    instance: ${EVOLUTION_INSTANCE:}
+  reminder:
+    cron: ${REMINDER_CRON:0 */5 * * * *}
+    look-ahead-hours: 24
+
+logging:
+  level:
+    br.com.esteticadeichmann: INFO

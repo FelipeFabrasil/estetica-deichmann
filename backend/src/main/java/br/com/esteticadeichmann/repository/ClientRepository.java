@@ -1,0 +1,21 @@
+package br.com.esteticadeichmann.repository;
+
+import br.com.esteticadeichmann.domain.Client;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+public interface ClientRepository extends JpaRepository<Client, UUID> {
+
+    @Query("""
+            SELECT c FROM Client c
+            WHERE LOWER(c.name) LIKE LOWER(CONCAT('%', :q, '%'))
+               OR c.whatsapp LIKE CONCAT('%', :q, '%')
+            ORDER BY c.name ASC
+            """)
+    List<Client> search(@Param("q") String q);
+
+    List<Client> findAllByOrderByNameAsc();
+}

@@ -1,0 +1,164 @@
+package br.com.esteticadeichmann.config;
+
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.stereotype.Component;
+
+@Component
+@ConfigurationProperties(prefix = "app")
+public class AppProperties {
+
+    private final Jwt jwt = new Jwt();
+    private final Cors cors = new Cors();
+    private final Seed seed = new Seed();
+    private final Evolution evolution = new Evolution();
+    private final Reminder reminder = new Reminder();
+
+    public Jwt getJwt() {
+        return jwt;
+    }
+
+    public Cors getCors() {
+        return cors;
+    }
+
+    public Seed getSeed() {
+        return seed;
+    }
+
+    public Evolution getEvolution() {
+        return evolution;
+    }
+
+    public Reminder getReminder() {
+        return reminder;
+    }
+
+    public static class Jwt {
+        private String secret;
+        private long expirationMs = 86400000;
+
+        public String getSecret() {
+            return secret;
+        }
+
+        public void setSecret(String secret) {
+            this.secret = secret;
+        }
+
+        public long getExpirationMs() {
+            return expirationMs;
+        }
+
+        public void setExpirationMs(long expirationMs) {
+            this.expirationMs = expirationMs;
+        }
+    }
+
+    public static class Cors {
+        private String allowedOrigins = "http://localhost:3000";
+
+        public String getAllowedOrigins() {
+            return allowedOrigins;
+        }
+
+        public void setAllowedOrigins(String allowedOrigins) {
+            this.allowedOrigins = allowedOrigins;
+        }
+    }
+
+    public static class Seed {
+        private String ownerEmail;
+        private String ownerPassword;
+        private String ownerName;
+        private String professionalName;
+
+        public String getOwnerEmail() {
+            return ownerEmail;
+        }
+
+        public void setOwnerEmail(String ownerEmail) {
+            this.ownerEmail = ownerEmail;
+        }
+
+        public String getOwnerPassword() {
+            return ownerPassword;
+        }
+
+        public void setOwnerPassword(String ownerPassword) {
+            this.ownerPassword = ownerPassword;
+        }
+
+        public String getOwnerName() {
+            return ownerName;
+        }
+
+        public void setOwnerName(String ownerName) {
+            this.ownerName = ownerName;
+        }
+
+        public String getProfessionalName() {
+            return professionalName;
+        }
+
+        public void setProfessionalName(String professionalName) {
+            this.professionalName = professionalName;
+        }
+    }
+
+    public static class Evolution {
+        private String baseUrl;
+        private String apiKey;
+        private String instance;
+
+        public String getBaseUrl() {
+            return baseUrl;
+        }
+
+        public void setBaseUrl(String baseUrl) {
+            this.baseUrl = baseUrl;
+        }
+
+        public String getApiKey() {
+            return apiKey;
+        }
+
+        public void setApiKey(String apiKey) {
+            this.apiKey = apiKey;
+        }
+
+        public String getInstance() {
+            return instance;
+        }
+
+        public void setInstance(String instance) {
+            this.instance = instance;
+        }
+
+        public boolean isConfigured() {
+            return baseUrl != null && !baseUrl.isBlank()
+                    && apiKey != null && !apiKey.isBlank()
+                    && instance != null && !instance.isBlank();
+        }
+    }
+
+    public static class Reminder {
+        private String cron = "0 */5 * * * *";
+        private int lookAheadHours = 24;
+
+        public String getCron() {
+            return cron;
+        }
+
+        public void setCron(String cron) {
+            this.cron = cron;
+        }
+
+        public int getLookAheadHours() {
+            return lookAheadHours;
+        }
+
+        public void setLookAheadHours(int lookAheadHours) {
+            this.lookAheadHours = lookAheadHours;
+        }
+    }
+}

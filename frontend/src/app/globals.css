@@ -1,0 +1,62 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: #f3efe8;
+  --panel: #faf7f2;
+  --ink: #1f2a24;
+  --muted: #66736b;
+  --line: #d9d2c6;
+  --accent: #2f5d4a;
+  --accent-soft: #d7e6de;
+  --danger: #b42318;
+  --blush: #e8cfc6;
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  color: var(--ink);
+  background:
+    radial-gradient(1200px 600px at 10% -10%, rgba(232, 207, 198, 0.55), transparent 55%),
+    radial-gradient(900px 500px at 100% 0%, rgba(215, 230, 222, 0.7), transparent 50%),
+    linear-gradient(180deg, #f7f3ec 0%, #efe8dc 100%);
+  font-family: "Source Sans 3", "Segoe UI", sans-serif;
+}
+
+.font-display {
+  font-family: Fraunces, Georgia, serif;
+  letter-spacing: -0.02em;
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes soft-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.animate-rise {
+  animation: rise-in 420ms ease-out both;
+}
+
+.animate-fade {
+  animation: soft-fade 500ms ease-out both;
+}
