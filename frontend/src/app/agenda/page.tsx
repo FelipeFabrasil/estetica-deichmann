@@ -90,7 +90,7 @@ export default function AgendaPage() {
   }, [data, weekDays]);
 
   return (
-    <div className="agenda-surface animate-fade pb-24 md:pb-10">
+    <div className="agenda-surface animate-fade pb-24">
       <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-xs font-medium tracking-[0.18em] text-[var(--muted)]">
@@ -151,13 +151,13 @@ export default function AgendaPage() {
                 onClick={() => setDate(day, "dia")}
                 className={`flex min-w-[3.35rem] flex-col items-center rounded-2xl px-2.5 py-3 transition duration-300 ${
                   selected
-                    ? "scale-[1.02] bg-[var(--accent)] text-white shadow-[0_10px_24px_-12px_rgba(122,69,64,0.7)]"
+                    ? "scale-[1.02] bg-[var(--accent)] text-white shadow-[0_10px_24px_-12px_rgba(122,74,88,0.7)]"
                     : "bg-[var(--cream)] text-[var(--ink)] hover:bg-[var(--accent-soft)]"
                 }`}
               >
                 <span
                   className={`text-[11px] font-semibold tracking-wide ${
-                    selected ? "text-white/85" : "text-[var(--muted)]"
+                    selected ? "text-white/90" : "text-[var(--muted)]"
                   }`}
                 >
                   {weekdayShort(day)}
@@ -221,7 +221,7 @@ export default function AgendaPage() {
 
       <Link
         href={`/agenda/novo?data=${toInputDate(current)}`}
-        className="agenda-fab fixed bottom-20 right-5 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-[var(--accent)] text-3xl leading-none text-white shadow-[0_12px_28px_-8px_rgba(122,69,64,0.65)] transition hover:scale-105 hover:bg-[var(--accent-deep)] md:bottom-10 md:right-10"
+        className="agenda-fab fixed bottom-8 right-5 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-[var(--accent)] text-3xl leading-none text-white shadow-[0_12px_28px_-8px_rgba(122,74,88,0.65)] transition hover:scale-105 hover:bg-[var(--accent-deep)] md:bottom-10 md:right-10"
         aria-label="Novo agendamento"
       >
         +

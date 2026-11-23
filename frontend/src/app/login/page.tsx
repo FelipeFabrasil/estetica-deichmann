@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { BrandMark } from "@/components/BrandMark";
 import { useAuth } from "@/components/AuthProvider";
 import { Alert, Button, Field, inputClass } from "@/components/ui";
 import type { ApiError } from "@/lib/api";
@@ -34,17 +35,27 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen grid place-items-center px-4">
+    <div className="relative min-h-screen grid place-items-center overflow-hidden px-4 py-10">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 -z-10"
+        style={{
+          background:
+            "radial-gradient(circle at 50% 18%, #f7e9de 0%, #f7e9de 28%, transparent 58%), linear-gradient(180deg, #fbf4ed 0%, #f2e2d6 100%)",
+        }}
+      />
       <div className="w-full max-w-md animate-rise">
-        <div className="mb-8 text-center">
-          <p className="font-display text-4xl md:text-5xl text-[var(--ink)]">
-            Estética Deichmann
+        <div className="mb-8 flex flex-col items-center text-center">
+          <BrandMark href={null} size="login" className="animate-brand" />
+          <p className="mt-5 text-[11px] font-medium uppercase tracking-[0.28em] text-[var(--ink)]">
+            Esteta Cosmetóloga
           </p>
-          <p className="mt-3 text-[var(--muted)]">Acesso da dona</p>
+          <p className="mt-2 text-sm text-[var(--muted)]">· @esteticadeichmann ·</p>
+          <p className="mt-4 text-base text-[var(--muted)]">Acesso da dona</p>
         </div>
         <form
           onSubmit={onSubmit}
-          className="rounded-xl border border-[var(--line)] bg-[var(--panel)]/90 p-6 shadow-[0_20px_60px_rgba(31,42,36,0.08)] space-y-4"
+          className="space-y-4 rounded-2xl border border-[var(--line)] bg-[var(--panel)]/95 p-6 shadow-[0_24px_60px_-28px_rgba(51,51,51,0.28)]"
         >
           <Field label="E-mail">
             <input

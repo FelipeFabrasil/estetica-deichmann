@@ -290,7 +290,7 @@ export default function NovoAgendamentoPage() {
         <button
           type="submit"
           disabled={saving}
-          className="w-full rounded-full bg-[var(--accent)] px-6 py-4 text-sm font-semibold tracking-[0.16em] text-white shadow-[0_12px_28px_-10px_rgba(122,69,64,0.55)] transition hover:bg-[var(--accent-deep)] disabled:opacity-50"
+          className="w-full rounded-full bg-[var(--accent)] px-6 py-4 text-sm font-semibold tracking-[0.16em] text-white shadow-[0_12px_28px_-10px_rgba(122,74,88,0.55)] transition hover:bg-[var(--accent-deep)] disabled:opacity-50"
         >
           {saving ? "SALVANDO…" : "CRIAR AGENDAMENTO"}
         </button>
