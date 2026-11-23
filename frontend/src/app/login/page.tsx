@@ -15,7 +15,7 @@ export default function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    if (!loading && user) router.replace("/agenda");
+    if (!loading && user) router.replace("/");
   }, [loading, user, router]);
 
   async function onSubmit(e: FormEvent) {
@@ -24,7 +24,7 @@ export default function LoginPage() {
     setError(null);
     try {
       await login(email, password);
-      router.replace("/agenda");
+      router.replace("/");
     } catch (err) {
       const apiErr = err as ApiError;
       setError(apiErr.message || "Credenciais inválidas");
