@@ -17,22 +17,25 @@ services:
       retries: 10
 
   # WhatsApp via Evolution API — only with: docker compose --profile evolution up -d
-  # Spring :8080 · Evolution :8081
-  # Host networking avoids broken Docker bridge isolation on some VMs.
+  # Spring :8080 · Evolution :8081 · Evolution Postgres :5433 · Redis :6380
+  # Bridge networking + published ports (works on Docker Desktop Windows/macOS and Linux).
   # Prefer: docker compose --profile evolution up -d evolution-postgres evolution-redis evolution-api
   # (skip clinic postgres if already running on the host)
+  # Config comes only from the environment: block — do not bind-mount /evolution/.env
+  # (a missing host path becomes a directory on Docker Desktop Windows and breaks the container).
   evolution-postgres:
     profiles: ["evolution"]
     image: postgres:16-alpine
     container_name: estetica-evolution-db
     restart: unless-stopped
-    network_mode: host
     environment:
       POSTGRES_DB: evolution
       POSTGRES_USER: evolution
       POSTGRES_PASSWORD: evolution
       PGPORT: "5433"
     command: ["postgres", "-p", "5433"]
+    ports:
+      - "5433:5433"
     volumes:
       - evolution_postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -46,8 +49,9 @@ services:
     image: redis:7-alpine
     container_name: estetica-evolution-redis
     restart: unless-stopped
-    network_mode: host
     command: ["redis-server", "--port", "6380", "--appendonly", "yes"]
+    ports:
+      - "6380:6380"
     volumes:
       - evolution_redis_data:/data
     healthcheck:
@@ -61,12 +65,13 @@ services:
     image: evoapicloud/evolution-api:v2.2.3
     container_name: estetica-evolution-api
     restart: unless-stopped
-    network_mode: host
     depends_on:
       evolution-postgres:
         condition: service_healthy
       evolution-redis:
         condition: service_healthy
+    ports:
+      - "8081:8081"
     environment:
       SERVER_PORT: "8081"
       SERVER_URL: ${EVOLUTION_SERVER_URL:-http://127.0.0.1:8081}
@@ -77,7 +82,7 @@ services:
       NODE_OPTIONS: "--dns-result-order=ipv4first"
       DATABASE_ENABLED: "true"
       DATABASE_PROVIDER: postgresql
-      DATABASE_CONNECTION_URI: postgresql://evolution:evolution@127.0.0.1:5433/evolution?schema=public
+      DATABASE_CONNECTION_URI: postgresql://evolution:evolution@evolution-postgres:5433/evolution?schema=public
       DATABASE_CONNECTION_CLIENT_NAME: evolution_estetica
       DATABASE_SAVE_DATA_INSTANCE: "true"
       DATABASE_SAVE_DATA_NEW_MESSAGE: "true"
@@ -85,7 +90,7 @@ services:
       DATABASE_SAVE_DATA_CONTACTS: "true"
       DATABASE_SAVE_DATA_CHATS: "true"
       CACHE_REDIS_ENABLED: "true"
-      CACHE_REDIS_URI: redis://127.0.0.1:6380/1
+      CACHE_REDIS_URI: redis://evolution-redis:6380/1
       CACHE_REDIS_PREFIX_KEY: evolution
       # Must look like a real Chrome client — custom names break WhatsApp QR pairing
       CONFIG_SESSION_PHONE_CLIENT: Chrome
@@ -94,7 +99,6 @@ services:
       QRCODE_LIMIT: "30"
     volumes:
       - evolution_instances:/evolution/instances
-      - ./.tmp/evolution.env:/evolution/.env:ro
 
 volumes:
   postgres_data:

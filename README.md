@@ -42,7 +42,7 @@ cp .env.example .env   # ajuste EVOLUTION_API_KEY
 docker compose --profile evolution up -d
 ```
 
-Evolution fica em `http://127.0.0.1:8081` (Spring continua em `:8080`). Guia completo (criar instância, QR, env do Spring, testes, troubleshooting): **[docs/guia-whatsapp-evolution.md](./docs/guia-whatsapp-evolution.md)**.
+Evolution fica em `http://127.0.0.1:8081` (Spring continua em `:8080`), com Postgres da Evolution em `:5433` e Redis em `:6380` (bridge + portas publicadas — ok no Docker Desktop Windows). Guia completo (criar instância, QR, env do Spring, testes, troubleshooting): **[docs/guia-whatsapp-evolution.md](./docs/guia-whatsapp-evolution.md)**.
 
 ## Backend
 
