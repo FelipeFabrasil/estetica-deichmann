@@ -106,7 +106,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       <div className="flex min-h-screen flex-col">
-        <header className="md:hidden sticky top-0 z-20 border-b border-[var(--line)] bg-[var(--bg)]/92 backdrop-blur px-4 py-3 flex items-center justify-between gap-3">
+        <header className="md:hidden sticky top-0 z-20 border-b border-[var(--line)] bg-[color-mix(in_srgb,var(--bg)_92%,transparent)] backdrop-blur px-4 py-3 flex items-center justify-between gap-3">
           <Link
             href="/"
             className="flex items-center gap-2.5 min-w-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] rounded-full"
