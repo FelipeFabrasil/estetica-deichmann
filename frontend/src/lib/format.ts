@@ -23,6 +23,23 @@ const monthsShort = [
   "dez",
 ];
 
+const monthsLong = [
+  "janeiro",
+  "fevereiro",
+  "março",
+  "abril",
+  "maio",
+  "junho",
+  "julho",
+  "agosto",
+  "setembro",
+  "outubro",
+  "novembro",
+  "dezembro",
+];
+
+const weekdaysShort = ["DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SÁB"];
+
 export function parseLocal(iso: string): Date {
   // Backend sends LocalDateTime without Z — treat as local
   if (iso.endsWith("Z") || /[+-]\d{2}:\d{2}$/.test(iso)) {
@@ -46,6 +63,18 @@ export function formatDayHeading(d: Date): string {
   const wd = weekdays[d.getDay()];
   const label = wd.charAt(0).toUpperCase() + wd.slice(1, 3);
   return `${label}, ${d.getDate()} ${monthsShort[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+export function formatMonthYearUpper(d: Date): string {
+  return `${monthsLong[d.getMonth()].toUpperCase()} ${d.getFullYear()}`;
+}
+
+export function weekdayShort(d: Date): string {
+  return weekdaysShort[d.getDay()];
+}
+
+export function isSameDay(a: Date, b: Date): boolean {
+  return toInputDate(a) === toInputDate(b);
 }
 
 export function formatDateShort(d: Date): string {

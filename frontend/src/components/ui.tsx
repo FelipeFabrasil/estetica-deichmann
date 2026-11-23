@@ -31,7 +31,7 @@ export function Button({
   variant?: "primary" | "secondary" | "ghost" | "danger";
 }) {
   const styles = {
-    primary: "bg-[var(--accent)] text-white hover:brightness-95",
+    primary: "bg-[var(--accent)] text-white hover:bg-[var(--accent-deep)]",
     secondary: "bg-white border border-[var(--line)] text-[var(--ink)] hover:bg-black/[0.02]",
     ghost: "bg-transparent text-[var(--muted)] hover:text-[var(--ink)]",
     danger: "bg-[var(--danger)] text-white hover:brightness-95",
