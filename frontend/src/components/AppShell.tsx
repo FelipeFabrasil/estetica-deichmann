@@ -1,8 +1,10 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { BrandWordmark } from "@/components/BrandMark";
 import { useAuth } from "@/components/AuthProvider";
 import { api } from "@/lib/api";
 import { mainNav } from "@/lib/nav";
@@ -41,17 +43,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen md:grid md:grid-cols-[240px_1fr]">
-      <aside className="hidden md:flex flex-col border-r border-[var(--line)] bg-[var(--panel)]/80 backdrop-blur-sm px-5 py-8">
-        <Link href="/" className="mb-10 block">
-          <p className="font-display text-2xl leading-tight text-[var(--ink)]">
-            Estética
-            <br />
-            Deichmann
-          </p>
-          <p className="mt-2 text-xs tracking-wide uppercase text-[var(--muted)]">
-            Agenda interna
-          </p>
-        </Link>
+      <aside className="hidden md:flex flex-col border-r border-[var(--line)] bg-[var(--panel)]/85 backdrop-blur-sm px-5 py-8">
+        <div className="mb-10 flex flex-col items-start gap-3">
+          <Link
+            href="/"
+            className="block focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] rounded-full"
+          >
+            <Image
+              src="/identidade-carolina-deichmann.jpg"
+              alt="Carolina Deichmann"
+              width={72}
+              height={72}
+              className="h-[72px] w-[72px] rounded-full object-cover shadow-[0_10px_24px_-14px_rgba(51,51,51,0.4)]"
+              priority
+            />
+          </Link>
+          <BrandWordmark />
+        </div>
         <nav className="flex flex-col gap-1 flex-1">
           <Link
             href="/"
@@ -98,11 +106,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       <div className="flex min-h-screen flex-col">
-        <header className="md:hidden sticky top-0 z-20 border-b border-[var(--line)] bg-[var(--bg)]/90 backdrop-blur px-4 py-3 flex items-center justify-between">
-          <Link href="/" className="font-display text-lg">
-            Estética Deichmann
+        <header className="md:hidden sticky top-0 z-20 border-b border-[var(--line)] bg-[var(--bg)]/92 backdrop-blur px-4 py-3 flex items-center justify-between gap-3">
+          <Link
+            href="/"
+            className="flex items-center gap-2.5 min-w-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] rounded-full"
+          >
+            <Image
+              src="/identidade-carolina-deichmann.jpg"
+              alt=""
+              width={36}
+              height={36}
+              className="h-9 w-9 shrink-0 rounded-full object-cover"
+            />
+            <span className="font-brand truncate text-xl text-[var(--ink)]">
+              Carolina Deichmann
+            </span>
           </Link>
-          <button type="button" onClick={logout} className="text-sm text-[var(--muted)]">
+          <button type="button" onClick={logout} className="shrink-0 text-sm text-[var(--muted)]">
             Sair
           </button>
         </header>

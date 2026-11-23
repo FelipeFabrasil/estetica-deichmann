@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
@@ -12,11 +13,11 @@ function firstName(fullName?: string | null): string {
 }
 
 const cardTones = [
-  "bg-[var(--sage-soft)]",
-  "bg-[var(--accent-soft)]",
   "bg-[var(--cream)]",
+  "bg-[var(--accent-soft)]",
+  "bg-[var(--mauve-mist)]",
   "bg-[var(--panel)] border border-[var(--line)]",
-  "bg-[var(--blush)]/55",
+  "bg-[var(--blush)]/60",
   "bg-[var(--sage-soft)]",
 ];
 
@@ -34,19 +35,30 @@ export default function HomePage() {
 
   return (
     <div className="agenda-surface animate-fade pb-8">
-      <p className="font-display text-3xl text-[var(--ink)] md:text-4xl">
-        Bem-vinda, {welcomeName}
-      </p>
-      <p className="mt-2 text-base text-[var(--muted)]">
-        Estética Deichmann · escolha por onde começar
-      </p>
+      <div className="flex items-start gap-4">
+        <Image
+          src="/identidade-carolina-deichmann.jpg"
+          alt=""
+          width={64}
+          height={64}
+          className="mt-1 hidden h-16 w-16 rounded-full object-cover shadow-[0_10px_24px_-14px_rgba(51,51,51,0.35)] sm:block"
+        />
+        <div>
+          <p className="font-brand text-4xl leading-none text-[var(--ink)] md:text-5xl">
+            Bem-vinda, {welcomeName}
+          </p>
+          <p className="mt-3 text-base text-[var(--muted)]">
+            Estética Deichmann · escolha por onde começar
+          </p>
+        </div>
+      </div>
 
       <ul className="mt-8 grid gap-4 sm:grid-cols-2">
         {mainNav.map((item, i) => (
           <li key={item.href}>
             <Link
               href={item.href}
-              className={`group flex min-h-[9.5rem] flex-col justify-between rounded-2xl px-6 py-6 transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_16px_36px_-20px_rgba(42,47,44,0.35)] ${cardTones[i % cardTones.length]}`}
+              className={`group flex min-h-[9.5rem] flex-col justify-between rounded-2xl px-6 py-6 transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_16px_36px_-20px_rgba(51,51,51,0.28)] ${cardTones[i % cardTones.length]}`}
             >
               <div>
                 <p className="font-display text-2xl text-[var(--ink)] md:text-3xl">

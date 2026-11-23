@@ -9,8 +9,9 @@ const config: Config = {
   theme: {
     extend: {
       fontFamily: {
-        display: ["var(--font-display)", "Georgia", "serif"],
-        body: ["var(--font-body)", "Georgia", "serif"],
+        brand: ['"Great Vibes"', "cursive"],
+        display: ['"Source Sans 3"', "Segoe UI", "sans-serif"],
+        body: ['"Source Sans 3"', "Segoe UI", "sans-serif"],
       },
     },
   },
