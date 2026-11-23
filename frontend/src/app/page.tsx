@@ -57,7 +57,7 @@ export default function HomePage() {
                     </span>
                   ) : null}
                 </p>
-                <p className="mt-2 text-base text-[var(--muted)]">{item.description}</p>
+                <p className="mt-2 text-base text-[var(--ink)]/80">{item.description}</p>
               </div>
               <span className="mt-4 text-sm font-medium text-[var(--accent)] transition group-hover:translate-x-0.5">
                 Abrir →
