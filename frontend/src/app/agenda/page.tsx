@@ -11,6 +11,7 @@ import {
   formatMonthYearUpper,
   formatTime,
   isSameDay,
+  overlapsDay,
   parseLocal,
   startOfWeek,
   toInputDate,
@@ -82,16 +83,19 @@ export default function AgendaPage() {
   const countsByDay = useMemo(() => {
     const map: Record<string, number> = {};
     if (!data) return map;
-    for (const a of data.appointments) {
-      const k = toInputDate(parseLocal(a.startAt));
-      map[k] = (map[k] || 0) + 1;
-    }
-    for (const b of data.blocks) {
-      const k = toInputDate(parseLocal(b.startAt));
-      map[k] = (map[k] || 0) + 1;
+    for (const day of weekDays) {
+      const key = toInputDate(day);
+      let n = 0;
+      for (const a of data.appointments) {
+        if (overlapsDay(parseLocal(a.startAt), parseLocal(a.endAt), day)) n++;
+      }
+      for (const b of data.blocks) {
+        if (overlapsDay(parseLocal(b.startAt), parseLocal(b.endAt), day)) n++;
+      }
+      if (n > 0) map[key] = n;
     }
     return map;
-  }, [data]);
+  }, [data, weekDays]);
 
   return (
     <div className="agenda-surface animate-fade pb-24 md:pb-10">
@@ -154,10 +158,12 @@ export default function AgendaPage() {
               <button
                 key={key}
                 type="button"
+                aria-pressed={selected}
+                aria-label={`${weekdayShort(day)} ${day.getDate()}, ${formatMonthYearUpper(day)}${selected ? ", selecionado" : ""}`}
                 onClick={() => setDate(day, "dia")}
                 className={`flex min-w-[3.35rem] flex-col items-center rounded-2xl px-2.5 py-3 transition duration-300 ${
                   selected
-                    ? "scale-[1.02] bg-[var(--accent)] text-white shadow-[0_10px_24px_-12px_rgba(166,107,102,0.7)]"
+                    ? "scale-[1.02] bg-[var(--accent)] text-white shadow-[0_10px_24px_-12px_rgba(122,69,64,0.7)]"
                     : "bg-[var(--cream)] text-[var(--ink)] hover:bg-[var(--accent-soft)]"
                 }`}
               >
@@ -227,7 +233,7 @@ export default function AgendaPage() {
 
       <Link
         href={`/agenda/novo?data=${toInputDate(current)}`}
-        className="fixed bottom-20 right-5 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-[var(--accent)] text-3xl leading-none text-white shadow-[0_12px_28px_-8px_rgba(166,107,102,0.65)] transition hover:scale-105 hover:bg-[var(--accent-deep)] md:bottom-10 md:right-10"
+        className="agenda-fab fixed bottom-20 right-5 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-[var(--accent)] text-3xl leading-none text-white shadow-[0_12px_28px_-8px_rgba(122,69,64,0.65)] transition hover:scale-105 hover:bg-[var(--accent-deep)] md:bottom-10 md:right-10"
         aria-label="Novo agendamento"
       >
         +
@@ -263,10 +269,9 @@ function DayTimeline({
   day: Date;
   onEmptyHref: string;
 }) {
-  const key = toInputDate(day);
   const items = [
     ...data.appointments
-      .filter((a) => toInputDate(parseLocal(a.startAt)) === key)
+      .filter((a) => overlapsDay(parseLocal(a.startAt), parseLocal(a.endAt), day))
       .map((a) => ({
         kind: "appt" as const,
         start: parseLocal(a.startAt),
@@ -274,7 +279,7 @@ function DayTimeline({
         a,
       })),
     ...data.blocks
-      .filter((b) => toInputDate(parseLocal(b.startAt)) === key)
+      .filter((b) => overlapsDay(parseLocal(b.startAt), parseLocal(b.endAt), day))
       .map((b) => ({
         kind: "block" as const,
         start: parseLocal(b.startAt),
@@ -358,11 +363,11 @@ function DayTimeline({
                     </p>
                     <p
                       className={`mt-1 text-sm ${
-                        onAccent ? "text-white/85" : "text-[var(--muted)]"
+                        onAccent ? "text-white" : "text-[var(--muted)]"
                       }`}
                     >
                       {item.a.procedureName}
-                      <span className="mx-1.5 opacity-50">·</span>
+                      <span className="mx-1.5 opacity-60">·</span>
                       {formatTime(item.start)} – {formatTime(item.end)}
                     </p>
                   </div>
@@ -377,7 +382,7 @@ function DayTimeline({
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   <span
                     className={`inline-flex items-center gap-1.5 text-xs font-medium ${
-                      onAccent ? "text-white/90" : "text-[var(--muted)]"
+                      onAccent ? "text-white" : "text-[var(--muted)]"
                     }`}
                   >
                     <span
@@ -387,9 +392,7 @@ function DayTimeline({
                     />
                     {item.a.status}
                   </span>
-                  <span
-                    className={`text-xs ${onAccent ? "text-white/75" : "text-[var(--muted)]"}`}
-                  >
+                  <span className={`text-xs ${onAccent ? "text-white" : "text-[var(--muted)]"}`}>
                     WA: {item.a.reminderStatus}
                   </span>
                 </div>
@@ -420,10 +423,12 @@ function WeekBoard({
       <div className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:min-w-[980px] xl:grid-cols-7">
         {days.map((day) => {
           const key = toInputDate(day);
-          const appts = data.appointments.filter(
-            (a) => toInputDate(parseLocal(a.startAt)) === key,
+          const appts = data.appointments.filter((a) =>
+            overlapsDay(parseLocal(a.startAt), parseLocal(a.endAt), day),
           );
-          const blocks = data.blocks.filter((b) => toInputDate(parseLocal(b.startAt)) === key);
+          const blocks = data.blocks.filter((b) =>
+            overlapsDay(parseLocal(b.startAt), parseLocal(b.endAt), day),
+          );
           return (
             <div
               key={key}

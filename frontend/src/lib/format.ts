@@ -77,6 +77,24 @@ export function isSameDay(a: Date, b: Date): boolean {
   return toInputDate(a) === toInputDate(b);
 }
 
+/** Inclusive start / exclusive end of the local calendar day. */
+export function dayBounds(d: Date): { start: Date; end: Date } {
+  const start = new Date(d);
+  start.setHours(0, 0, 0, 0);
+  return { start, end: addDays(start, 1) };
+}
+
+/** True when [rangeStart, rangeEnd) overlaps the calendar day of `day`. */
+export function overlapsDay(rangeStart: Date, rangeEnd: Date, day: Date): boolean {
+  const { start, end } = dayBounds(day);
+  return rangeStart < end && rangeEnd > start;
+}
+
+export function formatDateLong(d: Date): string {
+  const wd = weekdays[d.getDay()];
+  return `${wd}, ${d.getDate()} de ${monthsLong[d.getMonth()]} de ${d.getFullYear()}`;
+}
+
 export function formatDateShort(d: Date): string {
   return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
 }

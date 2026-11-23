@@ -7,6 +7,7 @@ import { api, ApiError } from "@/lib/api";
 import type { Client, Procedure } from "@/lib/types";
 import {
   addDays,
+  formatDateLong,
   formatMonthYearUpper,
   isSameDay,
   parseLocal,
@@ -15,8 +16,8 @@ import {
 } from "@/lib/format";
 import { Alert, Field, inputClass } from "@/components/ui";
 
-const TIME_OPTIONS = Array.from({ length: 22 }, (_, i) => {
-  const hour = 8 + Math.floor(i / 2);
+const TIME_OPTIONS = Array.from({ length: 28 }, (_, i) => {
+  const hour = 7 + Math.floor(i / 2);
   const min = i % 2 === 0 ? "00" : "30";
   return `${String(hour).padStart(2, "0")}:${min}`;
 });
@@ -175,6 +176,7 @@ export default function NovoAgendamentoPage() {
                 <button
                   type="button"
                   className="rounded-lg px-2 py-1 text-sm text-[var(--muted)] hover:bg-black/[0.04]"
+                  aria-label="Mês anterior"
                   onClick={() =>
                     setCalMonth(new Date(calMonth.getFullYear(), calMonth.getMonth() - 1, 1))
                   }
@@ -187,6 +189,7 @@ export default function NovoAgendamentoPage() {
                 <button
                   type="button"
                   className="rounded-lg px-2 py-1 text-sm text-[var(--muted)] hover:bg-black/[0.04]"
+                  aria-label="Próximo mês"
                   onClick={() =>
                     setCalMonth(new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 1))
                   }
@@ -199,15 +202,19 @@ export default function NovoAgendamentoPage() {
                   <span key={`${d}-${i}`}>{d}</span>
                 ))}
               </div>
-              <div className="grid grid-cols-7 gap-1">
+              <div className="grid grid-cols-7 gap-1" role="grid" aria-label="Calendário">
                 {calendarCells.map((cell, i) => {
                   if (!cell) return <span key={`e-${i}`} />;
                   const selected = isSameDay(cell, selectedDate);
                   const inMonth = cell.getMonth() === calMonth.getMonth();
+                  const label = formatDateLong(cell);
                   return (
                     <button
                       key={toInputDate(cell)}
                       type="button"
+                      role="gridcell"
+                      aria-label={selected ? `${label}, selecionada` : label}
+                      aria-pressed={selected}
                       onClick={() => setDate(toInputDate(cell))}
                       className={`aspect-square rounded-xl text-sm transition ${
                         selected
@@ -229,13 +236,30 @@ export default function NovoAgendamentoPage() {
             <p className="mb-2 text-sm text-[var(--muted)]">
               Horário · <span className="font-medium text-[var(--ink)]">{time}</span>
             </p>
-            <div className="h-[280px] overflow-y-auto rounded-2xl border border-[var(--line)] bg-[var(--panel)]/80 py-2">
+            <label className="mb-2 block">
+              <span className="sr-only">Horário exato</span>
+              <input
+                className={inputClass}
+                type="time"
+                value={time}
+                onChange={(e) => setTime(e.target.value)}
+                required
+              />
+            </label>
+            <div
+              className="h-[220px] overflow-y-auto rounded-2xl border border-[var(--line)] bg-[var(--panel)]/80 py-2"
+              role="listbox"
+              aria-label="Atalhos de horário"
+            >
               {TIME_OPTIONS.map((t) => {
                 const selected = t === time;
                 return (
                   <button
                     key={t}
                     type="button"
+                    role="option"
+                    aria-selected={selected}
+                    aria-pressed={selected}
                     onClick={() => setTime(t)}
                     className={`block w-full px-3 py-2 text-center text-base tabular-nums transition ${
                       selected
@@ -266,7 +290,7 @@ export default function NovoAgendamentoPage() {
         <button
           type="submit"
           disabled={saving}
-          className="w-full rounded-full bg-[var(--accent)] px-6 py-4 text-sm font-semibold tracking-[0.16em] text-white shadow-[0_12px_28px_-10px_rgba(166,107,102,0.55)] transition hover:bg-[var(--accent-deep)] disabled:opacity-50"
+          className="w-full rounded-full bg-[var(--accent)] px-6 py-4 text-sm font-semibold tracking-[0.16em] text-white shadow-[0_12px_28px_-10px_rgba(122,69,64,0.55)] transition hover:bg-[var(--accent-deep)] disabled:opacity-50"
         >
           {saving ? "SALVANDO…" : "CRIAR AGENDAMENTO"}
         </button>
