@@ -9,6 +9,8 @@ Passo a passo em PT-BR para subir a Evolution em Docker, conectar o WhatsApp da 
 | PostgreSQL da clínica | `5432` — agenda / clientes |
 | Spring Boot | `8080` — API do app |
 | Evolution API | `8081` — envio WhatsApp |
+| Evolution Postgres | `5433` — banco da Evolution |
+| Evolution Redis | `6380` — cache da Evolution |
 | Next.js | `3000` — interface |
 
 Variáveis que o Spring lê (`backend/.env` ou ambiente):
@@ -45,6 +47,8 @@ Banco **e** Evolution (+ Redis):
 docker compose --profile evolution up -d
 ```
 
+Isso usa **bridge networking** com portas publicadas (`8081`, `5433`, `6380`) — funciona no **Docker Desktop Windows/macOS** e no Linux. A configuração da Evolution vem só do bloco `environment:` do compose (não há bind-mount de `.env`; no Windows, um path ausente vira diretório e quebra o container).
+
 Confira:
 
 ```bash
@@ -52,12 +56,12 @@ docker compose --profile evolution ps
 curl -s http://127.0.0.1:8081/ | head
 ```
 
-A Evolution escuta em **http://127.0.0.1:8081** (mapeada de `8080` no container para não conflitar com o Spring).
+A Evolution escuta em **http://127.0.0.1:8081**.
 
-Parar só a Evolution (mantém Postgres):
+Parar só a Evolution (mantém Postgres da clínica):
 
 ```bash
-docker compose --profile evolution stop evolution-api evolution-redis
+docker compose --profile evolution stop evolution-api evolution-redis evolution-postgres
 ```
 
 ---
@@ -173,9 +177,12 @@ Esvazie `EVOLUTION_*` no backend e reinicie. Envios voltam a ser simulados (úti
 | Spring só loga `[STUB Evolution]` | As três `EVOLUTION_*` preenchidas? Processo reiniciado após editar `.env`? |
 | `401` / `Unauthorized` na Evolution | `EVOLUTION_API_KEY` ≠ `AUTHENTICATION_API_KEY` do container |
 | `404` em `/message/sendText/...` | Nome da instância (`EVOLUTION_INSTANCE`) e URL base (`…:8081`, sem barra final obrigatória) |
+| `localhost:8081` connection refused (Windows) | Compose antigo com `network_mode: host` — faça `git pull` e suba de novo; o profile usa bridge + `8081:8081` |
+| Erro montando `./.tmp/evolution.env` | Compose antigo — o mount foi removido; `git pull` e suba sem criar esse arquivo |
 | QR não conecta / estado `close` | Gere QR de novo (`/instance/connect/...`); evite dois aparelhos com o mesmo número se a sessão antiga ainda existir; `docker compose --profile evolution restart evolution-api` |
+| QR falha com IPv6 quebrado | O compose já define `NODE_OPTIONS=--dns-result-order=ipv4first`; reinicie o container |
 | Mensagem não chega | Número com DDI `55` + DDD + celular; WhatsApp precisa ter conversado / número válido; veja `docker logs estetica-evolution-api` |
-| Porta 8081 ocupada | Altere o mapeamento em `docker-compose.yml` (`"8082:8080"`) e atualize `EVOLUTION_API_URL` / `EVOLUTION_SERVER_URL` |
+| Porta 8081 ocupada | Altere o mapeamento em `docker-compose.yml` (`"8082:8081"`) e atualize `EVOLUTION_API_URL` / `EVOLUTION_SERVER_URL` |
 | Conflito com Spring em 8080 | Evolution no compose já usa **8081** de propósito |
 | Redis unhealthy | `docker compose --profile evolution logs evolution-redis`; suba de novo o profile |
 | Produção | Nunca use a chave de exemplo; exponha Evolution só atrás de HTTPS / rede privada; não publique Redis |
@@ -191,17 +198,16 @@ docker logs -f estetica-evolution-api
 
 ## Referências no repositório
 
-- `docker-compose.yml` — serviço `evolution-api` (profile `evolution`)
+- `docker-compose.yml` — serviço `evolution-api` (profile `evolution`, bridge + portas)
 - `.env.example` (raiz) — chaves do compose + alinhamento com Spring
 - `backend/.env.example` — variáveis lidas pela API
 - `backend/.../whatsapp/EvolutionWhatsAppClient.java` — stub vs envio real
 
 Documentação oficial da Evolution (Docker / variáveis) muda entre versões; se a imagem `evoapicloud/evolution-api:v2.2.3` for atualizada no compose, confira o `.env` de exemplo do projeto Evolution.
 
-
 ## Nota: IPv6 quebrado em algumas VMs
 
-Se o QR falhar com "não foi possível conectar" e `curl -6 https://web.whatsapp.com` falhar na máquina, force IPv4 no container Evolution:
+Se o QR falhar com "não foi possível conectar" e `curl -6 https://web.whatsapp.com` falhar na máquina, force IPv4 no container Evolution (já no compose):
 
 ```yaml
 NODE_OPTIONS: "--dns-result-order=ipv4first"
