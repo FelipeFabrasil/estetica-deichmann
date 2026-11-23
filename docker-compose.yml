@@ -73,6 +73,8 @@ services:
       AUTHENTICATION_API_KEY: ${EVOLUTION_API_KEY:-change-me-evolution-dev-key}
       AUTHENTICATION_EXPOSE_IN_FETCH_INSTANCES: "true"
       LANGUAGE: pt
+      # Demo VMs often have broken IPv6; Baileys/Node prefer AAAA and fail pairing
+      NODE_OPTIONS: "--dns-result-order=ipv4first"
       DATABASE_ENABLED: "true"
       DATABASE_PROVIDER: postgresql
       DATABASE_CONNECTION_URI: postgresql://evolution:evolution@127.0.0.1:5433/evolution?schema=public
@@ -85,8 +87,11 @@ services:
       CACHE_REDIS_ENABLED: "true"
       CACHE_REDIS_URI: redis://127.0.0.1:6380/1
       CACHE_REDIS_PREFIX_KEY: evolution
-      CONFIG_SESSION_PHONE_CLIENT: Estetica Deichmann
-      LOG_LEVEL: ERROR,WARN,INFO
+      # Must look like a real Chrome client — custom names break WhatsApp QR pairing
+      CONFIG_SESSION_PHONE_CLIENT: Chrome
+      CONFIG_SESSION_PHONE_NAME: Chrome
+      LOG_LEVEL: ERROR,WARN,DEBUG,INFO,LOG
+      QRCODE_LIMIT: "30"
     volumes:
       - evolution_instances:/evolution/instances
       - ./.tmp/evolution.env:/evolution/.env:ro

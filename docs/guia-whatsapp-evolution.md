@@ -197,3 +197,14 @@ docker logs -f estetica-evolution-api
 - `backend/.../whatsapp/EvolutionWhatsAppClient.java` — stub vs envio real
 
 Documentação oficial da Evolution (Docker / variáveis) muda entre versões; se a imagem `evoapicloud/evolution-api:v2.2.3` for atualizada no compose, confira o `.env` de exemplo do projeto Evolution.
+
+
+## Nota: IPv6 quebrado em algumas VMs
+
+Se o QR falhar com "não foi possível conectar" e `curl -6 https://web.whatsapp.com` falhar na máquina, force IPv4 no container Evolution:
+
+```yaml
+NODE_OPTIONS: "--dns-result-order=ipv4first"
+```
+
+O Cloudflare tunnel **não** transporta o WebSocket Baileys↔WhatsApp — só serve a UI/QR. O pareamento exige que o servidor Evolution alcance a rede WhatsApp (preferencialmente IPv4).
