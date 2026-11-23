@@ -157,7 +157,7 @@ export default function AgendaPage() {
               >
                 <span
                   className={`text-[11px] font-semibold tracking-wide ${
-                    selected ? "text-white/85" : "text-[var(--muted)]"
+                    selected ? "text-white/90" : "text-[var(--muted)]"
                   }`}
                 >
                   {weekdayShort(day)}
