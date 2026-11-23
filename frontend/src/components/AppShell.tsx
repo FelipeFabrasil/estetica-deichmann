@@ -5,21 +5,14 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { api } from "@/lib/api";
-
-const nav = [
-  { href: "/agenda", label: "Agenda" },
-  { href: "/clientes", label: "Clientes" },
-  { href: "/procedimentos", label: "Procedimentos" },
-  { href: "/profissional", label: "Profissional" },
-  { href: "/lembretes", label: "Lembretes" },
-  { href: "/campanhas", label: "Campanhas" },
-];
+import { mainNav } from "@/lib/nav";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { user, loading, logout } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
   const [failedCount, setFailedCount] = useState(0);
+  const isHome = pathname === "/";
 
   useEffect(() => {
     if (!loading && !user && pathname !== "/login") {
@@ -49,7 +42,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen md:grid md:grid-cols-[240px_1fr]">
       <aside className="hidden md:flex flex-col border-r border-[var(--line)] bg-[var(--panel)]/80 backdrop-blur-sm px-5 py-8">
-        <div className="mb-10">
+        <Link href="/" className="mb-10 block">
           <p className="font-display text-2xl leading-tight text-[var(--ink)]">
             Estética
             <br />
@@ -58,9 +51,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <p className="mt-2 text-xs tracking-wide uppercase text-[var(--muted)]">
             Agenda interna
           </p>
-        </div>
+        </Link>
         <nav className="flex flex-col gap-1 flex-1">
-          {nav.map((item) => {
+          <Link
+            href="/"
+            className={`rounded-md px-3 py-2 text-sm transition ${
+              isHome
+                ? "bg-[var(--accent-soft)] text-[var(--ink)] font-medium"
+                : "text-[var(--muted)] hover:text-[var(--ink)] hover:bg-black/[0.03]"
+            }`}
+          >
+            Início
+          </Link>
+          {mainNav.map((item) => {
             const active = pathname.startsWith(item.href);
             return (
               <Link
@@ -96,7 +99,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <div className="flex min-h-screen flex-col">
         <header className="md:hidden sticky top-0 z-20 border-b border-[var(--line)] bg-[var(--bg)]/90 backdrop-blur px-4 py-3 flex items-center justify-between">
-          <p className="font-display text-lg">Estética Deichmann</p>
+          <Link href="/" className="font-display text-lg">
+            Estética Deichmann
+          </Link>
           <button type="button" onClick={logout} className="text-sm text-[var(--muted)]">
             Sair
           </button>
@@ -105,14 +110,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {children}
         </main>
         <nav className="sticky bottom-0 flex gap-1 overflow-x-auto border-t border-[var(--line)] bg-[var(--panel)]/95 px-2 py-2.5 backdrop-blur md:hidden">
-          {nav.map((item) => {
+          <Link
+            href="/"
+            className={`shrink-0 rounded-lg px-3 py-2.5 text-center text-xs ${
+              isHome ? "bg-[var(--accent-soft)] font-medium text-[var(--ink)]" : "text-[var(--muted)]"
+            }`}
+          >
+            Início
+          </Link>
+          {mainNav.map((item) => {
             const active = pathname.startsWith(item.href);
             return (
               <Link
                 key={item.href}
                 href={item.href}
                 className={`shrink-0 rounded-lg px-3 py-2.5 text-center text-xs ${
-                  active ? "bg-[var(--accent-soft)] font-medium text-[var(--ink)]" : "text-[var(--muted)]"
+                  active
+                    ? "bg-[var(--accent-soft)] font-medium text-[var(--ink)]"
+                    : "text-[var(--muted)]"
                 }`}
               >
                 {item.label}

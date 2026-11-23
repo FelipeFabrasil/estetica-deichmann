@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import { useAuth } from "@/components/AuthProvider";
 import { api } from "@/lib/api";
 import type { AgendaResponse, AppointmentStatus } from "@/lib/types";
 import {
@@ -25,20 +24,13 @@ import {
   SkeletonList,
 } from "@/components/ui";
 
-function firstName(fullName?: string | null): string {
-  if (!fullName?.trim()) return "Carol";
-  return fullName.trim().split(/\s+/)[0];
-}
-
 export default function AgendaPage() {
-  const { user } = useAuth();
   const search = useSearchParams();
   const router = useRouter();
   const vista = search.get("vista") === "semana" ? "semana" : "dia";
   const dateParam = search.get("data");
   const current = dateParam ? parseLocal(`${dateParam}T12:00:00`) : new Date();
   const today = useMemo(() => new Date(), []);
-  const welcomeName = firstName(user?.name);
 
   const [data, setData] = useState<AgendaResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -99,10 +91,6 @@ export default function AgendaPage() {
 
   return (
     <div className="agenda-surface animate-fade pb-24 md:pb-10">
-      <p className="mb-3 text-base text-[var(--muted)]">
-        Bem-vinda, <span className="font-medium text-[var(--ink)]">{welcomeName}</span>
-      </p>
-
       <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-xs font-medium tracking-[0.18em] text-[var(--muted)]">
