@@ -196,4 +196,4 @@ docker logs -f estetica-evolution-api
 - `backend/.env.example` — variáveis lidas pela API
 - `backend/.../whatsapp/EvolutionWhatsAppClient.java` — stub vs envio real
 
-Documentação oficial da Evolution (Docker / variáveis) muda entre versões; se a imagem `atendai/evolution-api:v2.1.1` for atualizada no compose, confira o `.env` de exemplo do projeto Evolution.
+Documentação oficial da Evolution (Docker / variáveis) muda entre versões; se a imagem `evoapicloud/evolution-api:v2.2.3` for atualizada no compose, confira o `.env` de exemplo do projeto Evolution.
