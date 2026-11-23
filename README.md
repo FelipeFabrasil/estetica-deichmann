@@ -13,7 +13,9 @@ Stack: **Spring Boot + PostgreSQL + Spring Security + Scheduler** · **Next.js (
 ```
 backend/          API Spring Boot (Java 21)
 frontend/         App Next.js
-docker-compose.yml  PostgreSQL
+docs/             Guias (WhatsApp / Evolution)
+docker-compose.yml  PostgreSQL (+ Evolution opcional, profile evolution)
+.env.example        Chaves EVOLUTION_* alinhadas ao compose
 ```
 
 ## Pré-requisitos
@@ -30,6 +32,17 @@ docker compose up -d
 ```
 
 Credenciais padrão: `deichmann` / `deichmann`, database `estetica_deichmann`, porta `5432`.
+
+### Evolution API (Docker, opcional)
+
+Por padrão o compose sobe **só o Postgres**. Para WhatsApp real:
+
+```bash
+cp .env.example .env   # ajuste EVOLUTION_API_KEY
+docker compose --profile evolution up -d
+```
+
+Evolution fica em `http://127.0.0.1:8081` (Spring continua em `:8080`). Guia completo (criar instância, QR, env do Spring, testes, troubleshooting): **[docs/guia-whatsapp-evolution.md](./docs/guia-whatsapp-evolution.md)**.
 
 ## Backend
 
@@ -52,18 +65,20 @@ API em `http://localhost:8080`.
 
 ### Evolution API (WhatsApp)
 
-Configure no ambiente ou em `backend/.env.example`:
+Configure no ambiente ou em `backend/.env.example` (espelhe as chaves de `.env` na raiz se usou o profile `evolution`):
 
 | Variável | Descrição |
 |----------|-----------|
-| `EVOLUTION_API_URL` | Base URL da Evolution (ex.: `https://evolution.exemplo.com`) |
-| `EVOLUTION_API_KEY` | API key (`apikey` header) |
-| `EVOLUTION_INSTANCE` | Nome da instância WhatsApp |
+| `EVOLUTION_API_URL` | Base URL da Evolution (local: `http://127.0.0.1:8081`) |
+| `EVOLUTION_API_KEY` | API key (`apikey` header; mesma do compose) |
+| `EVOLUTION_INSTANCE` | Nome da instância WhatsApp (ex.: `estetica-deichmann`) |
 
 Comportamento:
 
 - **Todas preenchidas** → envio real via `POST /message/sendText/{instance}`.
 - **Qualquer uma vazia** → **modo stub**: loga a mensagem, marca envio como sucesso e grava nota `stub: Evolution API não configurada` (lembretes, aniversários e campanhas).
+
+Passo a passo (Docker, QR, testes): [docs/guia-whatsapp-evolution.md](./docs/guia-whatsapp-evolution.md).
 
 Cron opcional:
 
