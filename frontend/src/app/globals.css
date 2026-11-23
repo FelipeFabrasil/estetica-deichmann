@@ -3,15 +3,20 @@
 @tailwind utilities;
 
 :root {
-  --bg: #f3efe8;
-  --panel: #faf7f2;
-  --ink: #1f2a24;
-  --muted: #66736b;
-  --line: #d9d2c6;
-  --accent: #2f5d4a;
-  --accent-soft: #d7e6de;
+  --bg: #f6f1ec;
+  --panel: #fffcf9;
+  --ink: #2a2f2c;
+  --muted: #6e766f;
+  --line: #e4ddd4;
+  /* Darkened for WCAG AA (≥4.5:1) white-on-accent text */
+  --accent: #7a4540;
+  --accent-deep: #623733;
+  --accent-soft: #f0ddd9;
+  --sage: #5f7a6c;
+  --sage-soft: #e4eee8;
+  --cream: #f5efe3;
   --danger: #b42318;
-  --blush: #e8cfc6;
+  --blush: #edd5cf;
 }
 
 html,
@@ -22,10 +27,35 @@ body {
 body {
   color: var(--ink);
   background:
-    radial-gradient(1200px 600px at 10% -10%, rgba(232, 207, 198, 0.55), transparent 55%),
-    radial-gradient(900px 500px at 100% 0%, rgba(215, 230, 222, 0.7), transparent 50%),
-    linear-gradient(180deg, #f7f3ec 0%, #efe8dc 100%);
+    radial-gradient(ellipse 80% 50% at 0% 0%, rgba(237, 213, 207, 0.45), transparent 55%),
+    radial-gradient(ellipse 70% 45% at 100% 10%, rgba(228, 238, 232, 0.55), transparent 50%),
+    radial-gradient(circle at 85% 75%, rgba(166, 107, 102, 0.04), transparent 40%),
+    linear-gradient(180deg, #faf6f1 0%, #f1ebe3 100%);
   font-family: "Source Sans 3", "Segoe UI", sans-serif;
+}
+
+/* Soft arc texture for agenda surfaces (reference-inspired, brand colors) */
+.agenda-surface {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.agenda-surface::before {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  top: -8%;
+  right: -8%;
+  width: min(360px, 55vw);
+  height: min(360px, 55vw);
+  border: 1px solid rgba(42, 47, 44, 0.06);
+  border-radius: 50%;
+  z-index: 0;
+}
+/* Keep content above decoration, but don't break viewport-fixed FAB */
+.agenda-surface > *:not(.agenda-fab) {
+  position: relative;
+  z-index: 1;
 }
 
 .font-display {

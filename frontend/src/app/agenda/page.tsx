@@ -5,25 +5,24 @@ import { useEffect, useMemo, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { api } from "@/lib/api";
-import type { AgendaResponse } from "@/lib/types";
+import type { AgendaResponse, AppointmentStatus } from "@/lib/types";
 import {
   addDays,
-  formatDayHeading,
+  formatMonthYearUpper,
   formatTime,
+  isSameDay,
+  overlapsDay,
   parseLocal,
   startOfWeek,
   toInputDate,
+  weekdayShort,
 } from "@/lib/format";
 import {
   Alert,
   Button,
   ButtonLink,
   EmptyState,
-  PageHeader,
   SkeletonList,
-  StatusPill,
-  listPanelClass,
-  listRowClass,
 } from "@/components/ui";
 
 function firstName(fullName?: string | null): string {
@@ -38,19 +37,18 @@ export default function AgendaPage() {
   const vista = search.get("vista") === "semana" ? "semana" : "dia";
   const dateParam = search.get("data");
   const current = dateParam ? parseLocal(`${dateParam}T12:00:00`) : new Date();
+  const today = useMemo(() => new Date(), []);
   const welcomeName = firstName(user?.name);
 
   const [data, setData] = useState<AgendaResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const range = useMemo(() => {
-    if (vista === "semana") {
-      const start = startOfWeek(current);
-      return { from: toInputDate(start), to: toInputDate(addDays(start, 6)), start };
-    }
-    return { from: toInputDate(current), to: toInputDate(current), start: current };
-  }, [vista, dateParam]); // eslint-disable-line react-hooks/exhaustive-deps
+  const weekStart = useMemo(() => startOfWeek(current), [dateParam]); // eslint-disable-line react-hooks/exhaustive-deps
+  const weekDays = useMemo(
+    () => Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)),
+    [weekStart],
+  );
 
   function setDate(d: Date, nextVista = vista) {
     const q = new URLSearchParams();
@@ -63,8 +61,10 @@ export default function AgendaPage() {
     setLoading(true);
     setError(null);
     try {
+      const from = toInputDate(weekStart);
+      const to = toInputDate(addDays(weekStart, 6));
       const res = await api<AgendaResponse>(
-        `/api/appointments/agenda?from=${range.from}&to=${range.to}`,
+        `/api/appointments/agenda?from=${from}&to=${to}`,
       );
       setData(res);
     } catch {
@@ -76,57 +76,128 @@ export default function AgendaPage() {
 
   useEffect(() => {
     load();
-  }, [range.from, range.to]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [weekStart.getTime()]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const dayLabel = isSameDay(current, today) ? "HOJE" : weekdayShort(current);
+
+  const countsByDay = useMemo(() => {
+    const map: Record<string, number> = {};
+    if (!data) return map;
+    for (const day of weekDays) {
+      const key = toInputDate(day);
+      let n = 0;
+      for (const a of data.appointments) {
+        if (overlapsDay(parseLocal(a.startAt), parseLocal(a.endAt), day)) n++;
+      }
+      for (const b of data.blocks) {
+        if (overlapsDay(parseLocal(b.startAt), parseLocal(b.endAt), day)) n++;
+      }
+      if (n > 0) map[key] = n;
+    }
+    return map;
+  }, [data, weekDays]);
 
   return (
-    <div className="animate-fade">
-      <p className="font-display mb-2 text-2xl text-[var(--ink)] md:text-3xl">
-        Bem-vinda, {welcomeName}
+    <div className="agenda-surface animate-fade pb-24 md:pb-10">
+      <p className="mb-3 text-base text-[var(--muted)]">
+        Bem-vinda, <span className="font-medium text-[var(--ink)]">{welcomeName}</span>
       </p>
-      <PageHeader
-        title="Agenda"
-        subtitle={
-          vista === "semana"
-            ? `Semana ${formatDayHeading(range.start).replace(/^[^,]+, /, "")} – ${formatDayHeading(addDays(range.start, 6)).replace(/^[^,]+, /, "")}`
-            : formatDayHeading(current)
-        }
-        actions={
-          <>
-            <Button
-              variant="secondary"
-              onClick={() =>
-                setDate(addDays(vista === "semana" ? range.start : current, vista === "semana" ? -7 : -1))
-              }
-            >
-              ◀
-            </Button>
-            <Button variant="secondary" onClick={() => setDate(new Date())}>
-              Hoje
-            </Button>
-            <Button
-              variant="secondary"
-              onClick={() =>
-                setDate(addDays(vista === "semana" ? range.start : current, vista === "semana" ? 7 : 1))
-              }
-            >
-              ▶
-            </Button>
-            <Button
-              variant={vista === "dia" ? "primary" : "secondary"}
-              onClick={() => setDate(current, "dia")}
-            >
-              Dia
-            </Button>
-            <Button
-              variant={vista === "semana" ? "primary" : "secondary"}
-              onClick={() => setDate(current, "semana")}
-            >
-              Semana
-            </Button>
-            <ButtonLink href="/agenda/novo">+ Novo</ButtonLink>
-          </>
-        }
-      />
+
+      <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <p className="text-xs font-medium tracking-[0.18em] text-[var(--muted)]">
+            {formatMonthYearUpper(current)}
+          </p>
+          <h1 className="mt-1 font-display text-4xl text-[var(--ink)] md:text-5xl">
+            {dayLabel}
+          </h1>
+          <p className="mt-1 text-base text-[var(--muted)]">Estética Deichmann · agenda</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="secondary"
+            className="!px-3"
+            onClick={() => setDate(addDays(weekStart, -7))}
+            aria-label="Semana anterior"
+          >
+            ◀
+          </Button>
+          <Button variant="secondary" onClick={() => setDate(new Date())}>
+            Hoje
+          </Button>
+          <Button
+            variant="secondary"
+            className="!px-3"
+            onClick={() => setDate(addDays(weekStart, 7))}
+            aria-label="Próxima semana"
+          >
+            ▶
+          </Button>
+          <Button
+            variant={vista === "dia" ? "primary" : "secondary"}
+            onClick={() => setDate(current, "dia")}
+          >
+            Dia
+          </Button>
+          <Button
+            variant={vista === "semana" ? "primary" : "secondary"}
+            onClick={() => setDate(current, "semana")}
+          >
+            Semana
+          </Button>
+        </div>
+      </header>
+
+      <div className="mb-8 -mx-1 overflow-x-auto px-1">
+        <div className="flex min-w-max gap-2.5 md:min-w-0 md:grid md:grid-cols-7">
+          {weekDays.map((day) => {
+            const key = toInputDate(day);
+            const selected = isSameDay(day, current);
+            const count = countsByDay[key] || 0;
+            return (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={selected}
+                aria-label={`${weekdayShort(day)} ${day.getDate()}, ${formatMonthYearUpper(day)}${selected ? ", selecionado" : ""}`}
+                onClick={() => setDate(day, "dia")}
+                className={`flex min-w-[3.35rem] flex-col items-center rounded-2xl px-2.5 py-3 transition duration-300 ${
+                  selected
+                    ? "scale-[1.02] bg-[var(--accent)] text-white shadow-[0_10px_24px_-12px_rgba(122,69,64,0.7)]"
+                    : "bg-[var(--cream)] text-[var(--ink)] hover:bg-[var(--accent-soft)]"
+                }`}
+              >
+                <span
+                  className={`text-[11px] font-semibold tracking-wide ${
+                    selected ? "text-white/85" : "text-[var(--muted)]"
+                  }`}
+                >
+                  {weekdayShort(day)}
+                </span>
+                <span className="mt-1 text-lg font-semibold tabular-nums">{day.getDate()}</span>
+                <span className="mt-2 flex h-1.5 gap-0.5">
+                  {count > 0 ? (
+                    Array.from({ length: Math.min(count, 3) }).map((_, i) => (
+                      <span
+                        key={i}
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          selected
+                            ? "bg-white/80"
+                            : i % 2 === 0
+                              ? "bg-[var(--sage)]"
+                              : "bg-[var(--accent)]"
+                        }`}
+                      />
+                    ))
+                  ) : (
+                    <span className="h-1.5 w-1.5" />
+                  )}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
       {data && data.failedRemindersCount > 0 ? (
         <div className="mb-4">
@@ -150,98 +221,227 @@ export default function AgendaPage() {
       ) : null}
 
       {!loading && !error && data && vista === "dia" ? (
-        <DayView data={data} day={current} />
+        <DayTimeline
+          data={data}
+          day={current}
+          onEmptyHref={`/agenda/novo?data=${toInputDate(current)}`}
+        />
       ) : null}
       {!loading && !error && data && vista === "semana" ? (
-        <WeekView data={data} start={range.start} />
+        <WeekBoard data={data} start={weekStart} onPickDay={(d) => setDate(d, "dia")} />
       ) : null}
+
+      <Link
+        href={`/agenda/novo?data=${toInputDate(current)}`}
+        className="agenda-fab fixed bottom-20 right-5 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-[var(--accent)] text-3xl leading-none text-white shadow-[0_12px_28px_-8px_rgba(122,69,64,0.65)] transition hover:scale-105 hover:bg-[var(--accent-deep)] md:bottom-10 md:right-10"
+        aria-label="Novo agendamento"
+      >
+        +
+      </Link>
     </div>
   );
 }
 
-function DayView({ data, day }: { data: AgendaResponse; day: Date }) {
+function cardTone(status: AppointmentStatus, index: number): string {
+  if (status === "concluido") return "bg-[var(--sage-soft)] border-transparent";
+  if (status === "confirmado") return "bg-[var(--accent-soft)] border-transparent";
+  if (status === "cancelado" || status === "no-show")
+    return "bg-[var(--cream)] border-[var(--line)] opacity-70";
+  const tones = [
+    "bg-[var(--sage-soft)] border-transparent",
+    "bg-[var(--panel)] border-[var(--line)]",
+    "bg-[var(--accent)] border-transparent text-white",
+    "bg-[var(--cream)] border-transparent",
+  ];
+  return tones[index % tones.length];
+}
+
+function markerDone(status: AppointmentStatus): boolean {
+  return status === "concluido" || status === "confirmado";
+}
+
+function DayTimeline({
+  data,
+  day,
+  onEmptyHref,
+}: {
+  data: AgendaResponse;
+  day: Date;
+  onEmptyHref: string;
+}) {
   const items = [
-    ...data.appointments.map((a) => ({
-      kind: "appt" as const,
-      start: parseLocal(a.startAt),
-      end: parseLocal(a.endAt),
-      a,
-    })),
-    ...data.blocks.map((b) => ({
-      kind: "block" as const,
-      start: parseLocal(b.startAt),
-      end: parseLocal(b.endAt),
-      b,
-    })),
+    ...data.appointments
+      .filter((a) => overlapsDay(parseLocal(a.startAt), parseLocal(a.endAt), day))
+      .map((a) => ({
+        kind: "appt" as const,
+        start: parseLocal(a.startAt),
+        end: parseLocal(a.endAt),
+        a,
+      })),
+    ...data.blocks
+      .filter((b) => overlapsDay(parseLocal(b.startAt), parseLocal(b.endAt), day))
+      .map((b) => ({
+        kind: "block" as const,
+        start: parseLocal(b.startAt),
+        end: parseLocal(b.endAt),
+        b,
+      })),
   ].sort((x, y) => x.start.getTime() - y.start.getTime());
 
   if (items.length === 0) {
     return (
       <EmptyState
         message="Nenhum horário neste dia"
-        action={<ButtonLink href={`/agenda/novo?data=${toInputDate(day)}`}>Novo agendamento</ButtonLink>}
+        action={<ButtonLink href={onEmptyHref}>Novo agendamento</ButtonLink>}
       />
     );
   }
 
+  let apptIndex = 0;
+
   return (
-    <ul className={listPanelClass}>
-      {items.map((item) =>
-        item.kind === "block" ? (
-          <li
-            key={`b-${item.b.id}`}
-            className="flex gap-4 bg-[var(--blush)]/35 px-5 py-5 text-base text-[var(--muted)] md:px-6 md:py-6"
-          >
-            <span className="w-16 shrink-0 text-lg font-semibold text-[var(--ink)]">
-              {formatTime(item.start)}
-            </span>
-            <span className="text-base">— bloqueio: {item.b.reason} —</span>
-          </li>
-        ) : (
-          <li key={item.a.id}>
-            <Link href={`/agenda/${item.a.id}`} className={listRowClass}>
-              <span className="w-16 shrink-0 text-lg font-semibold tabular-nums">
-                {formatTime(item.start)}
+    <div>
+      <ul className="relative space-y-4 before:absolute before:bottom-3 before:left-[11px] before:top-3 before:w-px before:bg-[var(--line)]">
+        {items.map((item) => {
+          if (item.kind === "block") {
+            return (
+              <li key={`b-${item.b.id}`} className="relative animate-rise pl-10">
+                <span className="absolute left-0 top-5 flex h-6 w-6 items-center justify-center rounded-full border-2 border-[var(--line)] bg-[var(--bg)]">
+                  <span className="h-2 w-2 rounded-full bg-[var(--muted)]" />
+                </span>
+                <div className="rounded-2xl bg-[var(--blush)]/50 px-4 py-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="text-base font-semibold text-[var(--ink)]">Bloqueio</p>
+                    <span className="text-sm tabular-nums text-[var(--muted)]">
+                      {formatTime(item.start)}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-sm text-[var(--muted)]">{item.b.reason}</p>
+                </div>
+              </li>
+            );
+          }
+
+          const tone = cardTone(item.a.status, apptIndex++);
+          const onAccent = tone.includes("bg-[var(--accent)]");
+          const done = markerDone(item.a.status);
+
+          return (
+            <li key={item.a.id} className="relative animate-rise pl-10">
+              <span
+                className={`absolute left-0 top-5 flex h-6 w-6 items-center justify-center rounded-full border-2 bg-[var(--bg)] ${
+                  done
+                    ? "border-[var(--accent)] text-[var(--accent)]"
+                    : "border-[var(--line)] text-transparent"
+                }`}
+              >
+                {done ? (
+                  <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden>
+                    <path
+                      d="M2.5 6.2 4.8 8.5 9.5 3.5"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                ) : (
+                  <span className="h-2 w-2 rounded-full bg-[var(--line)]" />
+                )}
               </span>
-              <span className="min-w-[180px] flex-1 text-base md:text-lg">
-                {item.a.clientName} · {item.a.procedureName}
-              </span>
-              <StatusPill status={item.a.status} />
-              <span className="text-sm text-[var(--muted)]">
-                WA: {item.a.reminderStatus}
-              </span>
-            </Link>
-          </li>
-        ),
-      )}
-    </ul>
+              <Link
+                href={`/agenda/${item.a.id}`}
+                className={`block rounded-2xl border px-4 py-4 transition hover:brightness-[0.98] ${tone}`}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p
+                      className={`text-base font-semibold md:text-lg ${onAccent ? "text-white" : ""}`}
+                    >
+                      {item.a.clientName}
+                    </p>
+                    <p
+                      className={`mt-1 text-sm ${
+                        onAccent ? "text-white" : "text-[var(--muted)]"
+                      }`}
+                    >
+                      {item.a.procedureName}
+                      <span className="mx-1.5 opacity-60">·</span>
+                      {formatTime(item.start)} – {formatTime(item.end)}
+                    </p>
+                  </div>
+                  <span
+                    className={`shrink-0 text-sm font-semibold tabular-nums ${
+                      onAccent ? "text-white" : "text-[var(--ink)]"
+                    }`}
+                  >
+                    {formatTime(item.start)}
+                  </span>
+                </div>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <span
+                    className={`inline-flex items-center gap-1.5 text-xs font-medium ${
+                      onAccent ? "text-white" : "text-[var(--muted)]"
+                    }`}
+                  >
+                    <span
+                      className={`h-2 w-2 rounded-full ${
+                        onAccent ? "bg-white" : "bg-[var(--sage)]"
+                      }`}
+                    />
+                    {item.a.status}
+                  </span>
+                  <span className={`text-xs ${onAccent ? "text-white" : "text-[var(--muted)]"}`}>
+                    WA: {item.a.reminderStatus}
+                  </span>
+                </div>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="mt-8 text-center text-sm font-medium tracking-wide text-[var(--accent)]">
+        Fim da agenda deste dia
+      </p>
+    </div>
   );
 }
 
-function WeekView({ data, start }: { data: AgendaResponse; start: Date }) {
+function WeekBoard({
+  data,
+  start,
+  onPickDay,
+}: {
+  data: AgendaResponse;
+  start: Date;
+  onPickDay: (d: Date) => void;
+}) {
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
   return (
     <div className="-mx-1 overflow-x-auto px-1">
-      {/*
-        Avoid 7 cramped columns at tablet (~768px): 2 → 4 → 7 by breakpoint.
-        min-w on xl keeps cells readable; scroll if the viewport is still tight.
-      */}
       <div className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:min-w-[980px] xl:grid-cols-7">
         {days.map((day) => {
           const key = toInputDate(day);
-          const appts = data.appointments.filter(
-            (a) => toInputDate(parseLocal(a.startAt)) === key,
+          const appts = data.appointments.filter((a) =>
+            overlapsDay(parseLocal(a.startAt), parseLocal(a.endAt), day),
           );
-          const blocks = data.blocks.filter((b) => toInputDate(parseLocal(b.startAt)) === key);
+          const blocks = data.blocks.filter((b) =>
+            overlapsDay(parseLocal(b.startAt), parseLocal(b.endAt), day),
+          );
           return (
             <div
               key={key}
-              className="min-h-48 min-w-0 rounded-xl border border-[var(--line)] bg-[var(--panel)]/70 p-3"
+              className="min-h-48 min-w-0 rounded-2xl border border-[var(--line)] bg-[var(--panel)]/80 p-3"
             >
-              <div className="mb-3 flex items-center justify-between gap-1">
-                <p className="truncate text-sm font-medium uppercase tracking-wide text-[var(--muted)]">
-                  {formatDayHeading(day).split(",")[0]} {day.getDate()}
-                </p>
+              <div className="mb-3 flex w-full items-center justify-between gap-1">
+                <button
+                  type="button"
+                  onClick={() => onPickDay(day)}
+                  className="truncate text-left text-sm font-semibold tracking-wide text-[var(--muted)]"
+                >
+                  {weekdayShort(day)} {day.getDate()}
+                </button>
                 <Link
                   href={`/agenda/novo?data=${key}`}
                   className="shrink-0 text-base font-medium text-[var(--accent)]"
@@ -253,16 +453,22 @@ function WeekView({ data, start }: { data: AgendaResponse; start: Date }) {
                 {blocks.map((b) => (
                   <div
                     key={b.id}
-                    className="truncate rounded-lg bg-[var(--blush)]/50 px-2.5 py-2 text-sm text-[var(--muted)]"
+                    className="truncate rounded-xl bg-[var(--blush)]/55 px-2.5 py-2 text-sm text-[var(--muted)]"
                   >
                     {formatTime(parseLocal(b.startAt))} {b.reason}
                   </div>
                 ))}
-                {appts.map((a) => (
+                {appts.map((a, i) => (
                   <Link
                     key={a.id}
                     href={`/agenda/${a.id}`}
-                    className="block truncate rounded-lg bg-[var(--accent-soft)] px-2.5 py-2 text-sm font-medium hover:brightness-95"
+                    className={`block truncate rounded-xl px-2.5 py-2 text-sm font-medium ${
+                      i % 3 === 2
+                        ? "bg-[var(--accent)] text-white"
+                        : i % 3 === 0
+                          ? "bg-[var(--sage-soft)]"
+                          : "bg-[var(--accent-soft)]"
+                    }`}
                   >
                     {formatTime(parseLocal(a.startAt))} {a.clientName.split(" ")[0]}
                   </Link>
