@@ -2,12 +2,15 @@ package br.com.esteticadeichmann.repository;
 
 import br.com.esteticadeichmann.domain.Client;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface ClientRepository extends JpaRepository<Client, UUID> {
+
+    Optional<Client> findByWhatsapp(String whatsapp);
 
     @Query("""
             SELECT c FROM Client c

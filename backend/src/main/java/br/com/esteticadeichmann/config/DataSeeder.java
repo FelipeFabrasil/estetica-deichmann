@@ -1,15 +1,23 @@
 package br.com.esteticadeichmann.config;
 
+import br.com.esteticadeichmann.domain.Client;
+import br.com.esteticadeichmann.domain.ClientPackage;
+import br.com.esteticadeichmann.domain.ClientPackageStatus;
 import br.com.esteticadeichmann.domain.MessageTemplate;
 import br.com.esteticadeichmann.domain.OwnerUser;
 import br.com.esteticadeichmann.domain.PackageTemplate;
 import br.com.esteticadeichmann.domain.Professional;
 import br.com.esteticadeichmann.domain.WorkHours;
+import br.com.esteticadeichmann.repository.ClientPackageRepository;
+import br.com.esteticadeichmann.repository.ClientRepository;
 import br.com.esteticadeichmann.repository.MessageTemplateRepository;
 import br.com.esteticadeichmann.repository.OwnerUserRepository;
 import br.com.esteticadeichmann.repository.PackageTemplateRepository;
 import br.com.esteticadeichmann.repository.ProfessionalRepository;
 import br.com.esteticadeichmann.web.dto.MessageDtos;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -24,26 +32,40 @@ public class DataSeeder implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(DataSeeder.class);
 
+    static final String WEEKLY_8_NAME = "Pacote 8 sessões (semanal)";
+    static final String SHORT_4_NAME = "Pacote 4 sessões";
+    /** Marker in ClientPackage.notes — keeps demo seed idempotent. */
+    static final String DEMO_SEED_NOTE = "seed-demo-pacote";
+
     private final OwnerUserRepository ownerUserRepository;
     private final ProfessionalRepository professionalRepository;
     private final MessageTemplateRepository messageTemplateRepository;
     private final PackageTemplateRepository packageTemplateRepository;
+    private final ClientRepository clientRepository;
+    private final ClientPackageRepository clientPackageRepository;
     private final PasswordEncoder passwordEncoder;
     private final AppProperties properties;
+    private final Clock clock;
 
     public DataSeeder(
             OwnerUserRepository ownerUserRepository,
             ProfessionalRepository professionalRepository,
             MessageTemplateRepository messageTemplateRepository,
             PackageTemplateRepository packageTemplateRepository,
+            ClientRepository clientRepository,
+            ClientPackageRepository clientPackageRepository,
             PasswordEncoder passwordEncoder,
-            AppProperties properties) {
+            AppProperties properties,
+            Clock clock) {
         this.ownerUserRepository = ownerUserRepository;
         this.professionalRepository = professionalRepository;
         this.messageTemplateRepository = messageTemplateRepository;
         this.packageTemplateRepository = packageTemplateRepository;
+        this.clientRepository = clientRepository;
+        this.clientPackageRepository = clientPackageRepository;
         this.passwordEncoder = passwordEncoder;
         this.properties = properties;
+        this.clock = clock;
     }
 
     @Override
@@ -52,7 +74,8 @@ public class DataSeeder implements ApplicationRunner {
         seedOwner();
         seedProfessional();
         seedBirthdayTemplate();
-        seedPackageTemplates();
+        PackageTemplate weekly8 = seedPackageTemplates();
+        seedDemoClientPackages(weekly8);
     }
 
     private void seedBirthdayTemplate() {
@@ -87,24 +110,124 @@ public class DataSeeder implements ApplicationRunner {
         log.info("Usuário dona seed criado: {} ({})", email, desiredName);
     }
 
-    private void seedPackageTemplates() {
-        if (packageTemplateRepository.count() > 0) {
+    private PackageTemplate seedPackageTemplates() {
+        PackageTemplate weekly8 = packageTemplateRepository
+                .findByNameIgnoreCase(WEEKLY_8_NAME)
+                .orElseGet(() -> {
+                    PackageTemplate t = new PackageTemplate();
+                    t.setName(WEEKLY_8_NAME);
+                    t.setSessionCount(8);
+                    t.setNotes("Sessões semanais ≈ 2 meses. Pausável pela Carol.");
+                    t.setActive(true);
+                    return packageTemplateRepository.save(t);
+                });
+
+        if (packageTemplateRepository.findByNameIgnoreCase(SHORT_4_NAME).isEmpty()) {
+            PackageTemplate monthly4 = new PackageTemplate();
+            monthly4.setName(SHORT_4_NAME);
+            monthly4.setSessionCount(4);
+            monthly4.setNotes("Pacote curto — frequência combinada com a cliente.");
+            monthly4.setActive(true);
+            packageTemplateRepository.save(monthly4);
+        }
+        return weekly8;
+    }
+
+    private void seedDemoClientPackages(PackageTemplate weekly8) {
+        int threshold = Math.max(1, properties.getPackages().getPausedFollowUpDays());
+        LocalDate today = LocalDate.now(clock);
+        LocalDateTime now = LocalDateTime.now(clock);
+
+        // ACTIVE — day-to-day list
+        ensureDemoContract(
+                "Marina Oliveira",
+                "11991001001",
+                weekly8,
+                ClientPackageStatus.ACTIVE,
+                today.minusWeeks(3),
+                null,
+                2);
+        ensureDemoContract(
+                "Beatriz Santos",
+                "11991001002",
+                weekly8,
+                ClientPackageStatus.ACTIVE,
+                today.minusWeeks(5),
+                null,
+                4);
+
+        // PAUSED past follow-up threshold → bell / Retorno
+        ensureDemoContract(
+                "Camila Ferreira",
+                "11991001003",
+                weekly8,
+                ClientPackageStatus.PAUSED,
+                today.minusMonths(3),
+                now.minusDays(threshold + 12),
+                3);
+        ensureDemoContract(
+                "Juliana Costa",
+                "11991001004",
+                weekly8,
+                ClientPackageStatus.PAUSED,
+                today.minusMonths(4),
+                now.minusDays(threshold + 25),
+                1);
+        ensureDemoContract(
+                "Patrícia Almeida",
+                "11991001005",
+                weekly8,
+                ClientPackageStatus.PAUSED,
+                today.minusMonths(2),
+                now.minusDays(threshold + 5),
+                5);
+
+        // PAUSED recently — appears in Pausado, not in follow-up/bell
+        ensureDemoContract(
+                "Larissa Mendes",
+                "11991001006",
+                weekly8,
+                ClientPackageStatus.PAUSED,
+                today.minusWeeks(6),
+                now.minusDays(Math.max(1, threshold / 3)),
+                2);
+
+        log.info("Demo de pacotes de cliente verificada (idempotente)");
+    }
+
+    private void ensureDemoContract(
+            String name,
+            String whatsapp,
+            PackageTemplate template,
+            ClientPackageStatus status,
+            LocalDate startedAt,
+            LocalDateTime pausedAt,
+            int sessionsUsed) {
+        Client client = clientRepository
+                .findByWhatsapp(whatsapp)
+                .orElseGet(() -> {
+                    Client c = new Client();
+                    c.setName(name);
+                    c.setWhatsapp(whatsapp);
+                    c.setNotes("Cliente demo (seed) — pode editar ou apagar");
+                    return clientRepository.save(c);
+                });
+
+        if (clientPackageRepository.existsByClientIdAndNotes(client.getId(), DEMO_SEED_NOTE)) {
             return;
         }
-        PackageTemplate weekly8 = new PackageTemplate();
-        weekly8.setName("Pacote 8 sessões (semanal)");
-        weekly8.setSessionCount(8);
-        weekly8.setNotes("Sessões semanais ≈ 2 meses. Pausável pela Carol.");
-        weekly8.setActive(true);
-        packageTemplateRepository.save(weekly8);
 
-        PackageTemplate monthly4 = new PackageTemplate();
-        monthly4.setName("Pacote 4 sessões");
-        monthly4.setSessionCount(4);
-        monthly4.setNotes("Pacote curto — frequência combinada com a cliente.");
-        monthly4.setActive(true);
-        packageTemplateRepository.save(monthly4);
-        log.info("Modelos de pacote seed criados");
+        ClientPackage contract = new ClientPackage();
+        contract.setClient(client);
+        contract.setPackageTemplate(template);
+        contract.setStatus(status);
+        contract.setStartedAt(startedAt);
+        contract.setPausedAt(status == ClientPackageStatus.PAUSED ? pausedAt : null);
+        contract.setSessionsTotal(template.getSessionCount());
+        contract.setSessionsUsed(Math.min(sessionsUsed, template.getSessionCount()));
+        contract.setNotes(DEMO_SEED_NOTE);
+        clientPackageRepository.save(contract);
+        log.info("Pacote demo criado: {} ({})", name, status);
     }
 
     private void seedProfessional() {
