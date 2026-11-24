@@ -58,10 +58,20 @@ API em `http://localhost:8080`.
 | Campo | Valor |
 |-------|--------|
 | E-mail da dona | `dona@esteticadeichmann.com.br` |
-| Senha | `deichmann123` |
-| Nome | Carol (saudação na Agenda: “Bem-vinda, Carol”) |
+| Senha | **Carol cria no primeiro acesso** (não use mais `deichmann123` como caminho normal) |
+| Código de convite | `carol-primeira-senha` (env `OWNER_INVITE_CODE`) |
+| Nome | Carol (saudação na home: “Bem-vinda, Carol”) |
 | Profissional | Carolina Deichmann (seg–sex 09:00–18:00) |
 | Template aniversário | PT-BR com Carol / Estética Deichmann (`{nome}`) |
+
+#### Primeiro acesso da Carol (criar senha)
+
+1. Abra o app → tela de login → e-mail `dona@esteticadeichmann.com.br` → **Continuar**.
+2. No primeiro acesso aparece **Criar senha**: código de convite + nova senha + confirmação.
+3. Felipe passa o código (padrão de desenvolvimento): **`carol-primeira-senha`**.
+4. Depois disso o login é só e-mail + a senha que ela escolheu. A saudação continua “Bem-vinda, Carol”.
+
+Em produção, defina um código forte: `OWNER_INVITE_CODE=...` (veja `backend/.env.example`). Bancos antigos que ainda tinham a senha seed `deichmann123` são migrados automaticamente para o fluxo de criar senha na próxima subida da API.
 
 Ao reiniciar a API, o seed renomeia automaticamente `Ana Deichmann` → `Carolina Deichmann` se ainda existir no banco. Se você cadastrou profissionais extras pela UX multi (PR #16), a agenda usa só o primeiro; para limpar de vez: `docker compose down -v && docker compose up -d` e suba a API de novo.
 
@@ -120,7 +130,7 @@ Só defina `NEXT_PUBLIC_API_URL=http://localhost:8080` se quiser falar com a API
 
 ## Escopo MVP
 
-- Login exclusivo da dona (JWT)
+- Login exclusivo da dona (JWT); primeiro acesso com código de convite para criar senha
 - 1 profissional da agenda (Carol / Carolina Deichmann — horários e bloqueios)
 - Clientes, procedimentos, agendamentos com conflito
 - Registro de atendimento (anotações + recomendação)
@@ -135,7 +145,9 @@ Telas: `/login`, `/agenda`, `/clientes`, `/procedimentos`, `/profissional`, `/le
 
 | Método | Rota | Descrição |
 |--------|------|-----------|
-| POST | `/api/auth/login` | Login |
+| POST | `/api/auth/login` | Login (após senha criada) |
+| GET | `/api/auth/status?email=` | Se precisa criar senha no primeiro acesso |
+| POST | `/api/auth/setup-password` | Criar senha com e-mail + código de convite |
 | GET | `/api/clients` | Lista / busca |
 | CRUD | `/api/procedures` | Procedimentos |
 | GET/PUT | `/api/professional` | Profissional único + horários / bloqueios |

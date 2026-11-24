@@ -31,7 +31,11 @@ export async function api<T>(
   if (token) headers.set("Authorization", `Bearer ${token}`);
 
   const res = await fetch(`${API_URL}${path}`, { ...options, headers });
-  if (res.status === 401 && !path.startsWith("/api/auth/login")) {
+  const isPublicAuth =
+    path.startsWith("/api/auth/login") ||
+    path.startsWith("/api/auth/status") ||
+    path.startsWith("/api/auth/setup-password");
+  if (res.status === 401 && !isPublicAuth) {
     setToken(null);
     if (typeof window !== "undefined" && !window.location.pathname.startsWith("/login")) {
       window.location.href = "/login";
