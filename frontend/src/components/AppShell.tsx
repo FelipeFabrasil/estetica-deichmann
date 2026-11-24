@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useAuth } from "@/components/AuthProvider";
+import { NotificationBell } from "@/components/NotificationBell";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { user, loading, logout } = useAuth();
@@ -51,7 +52,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               Carolina Deichmann
             </span>
           </Link>
-          <div className="flex shrink-0 items-center gap-3">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+            <NotificationBell />
             <span className="hidden text-sm text-[var(--muted)] sm:inline">{user.name}</span>
             <button
               type="button"
