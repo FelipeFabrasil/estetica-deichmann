@@ -87,6 +87,7 @@ public class DataSeeder implements ApplicationRunner {
         }
         Professional professional = new Professional();
         professional.setName(properties.getSeed().getProfessionalName());
+        professional.setActive(true);
         for (int day = 1; day <= 5; day++) {
             WorkHours hours = new WorkHours();
             hours.setProfessional(professional);

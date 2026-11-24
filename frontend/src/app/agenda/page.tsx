@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { api } from "@/lib/api";
-import type { AgendaResponse, AppointmentStatus } from "@/lib/types";
+import type { AgendaResponse, AppointmentStatus, Professional } from "@/lib/types";
 import {
   addDays,
   formatMonthYearUpper,
@@ -22,6 +22,7 @@ import {
   ButtonLink,
   EmptyState,
   SkeletonList,
+  inputClass,
 } from "@/components/ui";
 
 export default function AgendaPage() {
@@ -29,9 +30,12 @@ export default function AgendaPage() {
   const router = useRouter();
   const vista = search.get("vista") === "semana" ? "semana" : "dia";
   const dateParam = search.get("data");
+  const professionalParam = search.get("profissional") || "";
   const current = dateParam ? parseLocal(`${dateParam}T12:00:00`) : new Date();
   const today = useMemo(() => new Date(), []);
 
+  const [professionals, setProfessionals] = useState<Professional[]>([]);
+  const [professionalId, setProfessionalId] = useState(professionalParam);
   const [data, setData] = useState<AgendaResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -42,21 +46,54 @@ export default function AgendaPage() {
     [weekStart],
   );
 
-  function setDate(d: Date, nextVista = vista) {
+  const selectedProfessional =
+    professionals.find((p) => p.id === professionalId) || professionals[0] || null;
+
+  function pushAgenda(d: Date, nextVista = vista, nextProfessionalId = professionalId) {
     const q = new URLSearchParams();
     q.set("data", toInputDate(d));
     if (nextVista === "semana") q.set("vista", "semana");
+    if (nextProfessionalId) q.set("profissional", nextProfessionalId);
     router.push(`/agenda?${q.toString()}`);
   }
 
+  function setDate(d: Date, nextVista = vista) {
+    pushAgenda(d, nextVista, professionalId);
+  }
+
+  useEffect(() => {
+    api<Professional[]>("/api/professionals?active=true")
+      .then((list) => {
+        setProfessionals(list);
+        if (list.length === 0) {
+          setLoading(false);
+          setError("Cadastre um profissional em Profissionais para usar a agenda");
+          return;
+        }
+        const nextId =
+          professionalParam && list.some((p) => p.id === professionalParam)
+            ? professionalParam
+            : list[0].id;
+        setProfessionalId(nextId);
+        if (nextId !== professionalParam) {
+          pushAgenda(current, vista, nextId);
+        }
+      })
+      .catch(() => {
+        setLoading(false);
+        setError("Não foi possível carregar profissionais");
+      });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   async function load() {
+    if (!professionalId) return;
     setLoading(true);
     setError(null);
     try {
       const from = toInputDate(weekStart);
       const to = toInputDate(addDays(weekStart, 6));
       const res = await api<AgendaResponse>(
-        `/api/appointments/agenda?from=${from}&to=${to}`,
+        `/api/appointments/agenda?from=${from}&to=${to}&professionalId=${professionalId}`,
       );
       setData(res);
     } catch {
@@ -68,7 +105,7 @@ export default function AgendaPage() {
 
   useEffect(() => {
     load();
-  }, [weekStart.getTime()]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [weekStart.getTime(), professionalId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const dayLabel = isSameDay(current, today) ? "HOJE" : weekdayShort(current);
 
@@ -99,9 +136,30 @@ export default function AgendaPage() {
           <h1 className="mt-1 font-display text-4xl text-[var(--ink)] md:text-5xl">
             {dayLabel}
           </h1>
-          <p className="mt-1 text-base text-[var(--muted)]">Estética Deichmann · agenda</p>
+          <p className="mt-1 text-base text-[var(--muted)]">
+            Estética Deichmann ·{" "}
+            {selectedProfessional ? selectedProfessional.name : "agenda"}
+          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {professionals.length > 0 ? (
+            <select
+              className={inputClass + " w-auto min-w-[10rem]"}
+              value={professionalId}
+              aria-label="Profissional"
+              onChange={(e) => {
+                const next = e.target.value;
+                setProfessionalId(next);
+                pushAgenda(current, vista, next);
+              }}
+            >
+              {professionals.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          ) : null}
           <Button
             variant="secondary"
             className="!px-3"
@@ -212,15 +270,24 @@ export default function AgendaPage() {
         <DayTimeline
           data={data}
           day={current}
-          onEmptyHref={`/agenda/novo?data=${toInputDate(current)}`}
+          onEmptyHref={`/agenda/novo?data=${toInputDate(current)}${
+            professionalId ? `&profissional=${professionalId}` : ""
+          }`}
         />
       ) : null}
       {!loading && !error && data && vista === "semana" ? (
-        <WeekBoard data={data} start={weekStart} onPickDay={(d) => setDate(d, "dia")} />
+        <WeekBoard
+          data={data}
+          start={weekStart}
+          professionalId={professionalId}
+          onPickDay={(d) => setDate(d, "dia")}
+        />
       ) : null}
 
       <Link
-        href={`/agenda/novo?data=${toInputDate(current)}`}
+        href={`/agenda/novo?data=${toInputDate(current)}${
+          professionalId ? `&profissional=${professionalId}` : ""
+        }`}
         className="agenda-fab fixed bottom-8 right-5 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-[var(--accent)] text-3xl leading-none text-white shadow-[0_12px_28px_-8px_rgba(122,74,88,0.65)] transition hover:scale-105 hover:bg-[var(--accent-deep)] md:bottom-10 md:right-10"
         aria-label="Novo agendamento"
       >
@@ -399,10 +466,12 @@ function DayTimeline({
 function WeekBoard({
   data,
   start,
+  professionalId,
   onPickDay,
 }: {
   data: AgendaResponse;
   start: Date;
+  professionalId: string;
   onPickDay: (d: Date) => void;
 }) {
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
@@ -431,7 +500,9 @@ function WeekBoard({
                   {weekdayShort(day)} {day.getDate()}
                 </button>
                 <Link
-                  href={`/agenda/novo?data=${key}`}
+                  href={`/agenda/novo?data=${key}${
+                    professionalId ? `&profissional=${professionalId}` : ""
+                  }`}
                   className="shrink-0 text-base font-medium text-[var(--accent)]"
                 >
                   +
