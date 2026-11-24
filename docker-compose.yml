@@ -78,6 +78,7 @@ services:
       AUTHENTICATION_API_KEY: ${EVOLUTION_API_KEY:-change-me-evolution-dev-key}
       AUTHENTICATION_EXPOSE_IN_FETCH_INSTANCES: "true"
       LANGUAGE: pt
+      DOCKER_ENV: "true"
       # Demo VMs often have broken IPv6; Baileys/Node prefer AAAA and fail pairing
       NODE_OPTIONS: "--dns-result-order=ipv4first"
       DATABASE_ENABLED: "true"
@@ -92,9 +93,11 @@ services:
       CACHE_REDIS_ENABLED: "true"
       CACHE_REDIS_URI: redis://evolution-redis:6380/1
       CACHE_REDIS_PREFIX_KEY: evolution
-      # Must look like a real Chrome client — custom names break WhatsApp QR pairing
+      # Must look like a real Chrome client — custom names / host kernel version break WhatsApp QR pairing
+      # (Docker Desktop WSL2 was sending Browser: Chrome,Chrome,<kernel> and qrcode.count=0)
       CONFIG_SESSION_PHONE_CLIENT: Chrome
       CONFIG_SESSION_PHONE_NAME: Chrome
+      CONFIG_SESSION_PHONE_VERSION: "2.3000.1015901307"
       LOG_LEVEL: ERROR,WARN,DEBUG,INFO,LOG
       QRCODE_LIMIT: "30"
     volumes:
