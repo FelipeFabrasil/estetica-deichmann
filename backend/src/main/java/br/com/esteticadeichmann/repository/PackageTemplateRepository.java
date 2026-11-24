@@ -9,4 +9,6 @@ public interface PackageTemplateRepository extends JpaRepository<PackageTemplate
     List<PackageTemplate> findAllByOrderByNameAsc();
 
     List<PackageTemplate> findByActiveTrueOrderByNameAsc();
+
+    java.util.Optional<PackageTemplate> findByNameIgnoreCase(String name);
 }

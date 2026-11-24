@@ -11,6 +11,8 @@ import org.springframework.data.repository.query.Param;
 
 public interface ClientPackageRepository extends JpaRepository<ClientPackage, UUID> {
 
+    boolean existsByClientIdAndNotes(UUID clientId, String notes);
+
     @Query(
             """
             select cp from ClientPackage cp
