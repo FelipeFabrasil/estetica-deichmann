@@ -32,7 +32,8 @@ public final class ClientDtos {
             String email,
             LocalDate birthDate,
             String notes,
-            List<HistoryItem> history) {}
+            List<HistoryItem> history,
+            List<PackageDtos.ClientPackageResponse> packages) {}
 
     public record HistoryItem(
             UUID appointmentId,

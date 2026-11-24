@@ -43,6 +43,9 @@ app:
   birthday:
     # Daily 09:00 America/Sao_Paulo
     cron: ${BIRTHDAY_CRON:0 0 9 * * *}
+  packages:
+    # Pacotes pausados há N dias entram na fila de retorno (padrão 45 ≈ 1,5 mês)
+    paused-follow-up-days: ${PACKAGE_PAUSED_FOLLOW_UP_DAYS:45}
 
 logging:
   level:

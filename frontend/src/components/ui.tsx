@@ -107,17 +107,25 @@ export const cardClass =
   "rounded-xl border border-[var(--line)] bg-[var(--panel)]/70 px-5 py-5 md:px-6 md:py-6";
 
 export function StatusPill({ status }: { status: string }) {
+  const label =
+    status === "ativo"
+      ? "Ativo"
+      : status === "pausado"
+        ? "Pausado"
+        : status === "concluido"
+          ? "Concluído"
+          : status;
   const tone =
-    status === "falhou" || status === "cancelado" || status === "no-show"
+    status === "falhou" || status === "cancelado" || status === "no-show" || status === "pausado"
       ? "bg-rose-100 text-rose-800"
-      : status === "enviado" || status === "confirmado" || status === "concluido"
+      : status === "enviado" || status === "confirmado" || status === "concluido" || status === "ativo"
         ? "bg-emerald-100 text-emerald-800"
         : status === "pendente" || status === "agendado"
           ? "bg-amber-100 text-amber-900"
           : "bg-stone-100 text-stone-700";
   return (
     <span className={`inline-flex rounded-lg px-2.5 py-1 text-sm font-medium ${tone}`}>
-      {status}
+      {label}
     </span>
   );
 }

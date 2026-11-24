@@ -13,6 +13,7 @@ public class AppProperties {
     private final Evolution evolution = new Evolution();
     private final Reminder reminder = new Reminder();
     private final Birthday birthday = new Birthday();
+    private final Packages packages = new Packages();
 
     public Jwt getJwt() {
         return jwt;
@@ -36,6 +37,10 @@ public class AppProperties {
 
     public Birthday getBirthday() {
         return birthday;
+    }
+
+    public Packages getPackages() {
+        return packages;
     }
 
     public static class Jwt {
@@ -176,6 +181,19 @@ public class AppProperties {
 
         public void setCron(String cron) {
             this.cron = cron;
+        }
+    }
+
+    public static class Packages {
+        /** Days paused before a package appears in Carol's follow-up queue (default ~1.5 months). */
+        private int pausedFollowUpDays = 45;
+
+        public int getPausedFollowUpDays() {
+            return pausedFollowUpDays;
+        }
+
+        public void setPausedFollowUpDays(int pausedFollowUpDays) {
+            this.pausedFollowUpDays = pausedFollowUpDays;
         }
     }
 }

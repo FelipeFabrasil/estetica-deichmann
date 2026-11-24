@@ -2,10 +2,12 @@ package br.com.esteticadeichmann.config;
 
 import br.com.esteticadeichmann.domain.MessageTemplate;
 import br.com.esteticadeichmann.domain.OwnerUser;
+import br.com.esteticadeichmann.domain.PackageTemplate;
 import br.com.esteticadeichmann.domain.Professional;
 import br.com.esteticadeichmann.domain.WorkHours;
 import br.com.esteticadeichmann.repository.MessageTemplateRepository;
 import br.com.esteticadeichmann.repository.OwnerUserRepository;
+import br.com.esteticadeichmann.repository.PackageTemplateRepository;
 import br.com.esteticadeichmann.repository.ProfessionalRepository;
 import br.com.esteticadeichmann.web.dto.MessageDtos;
 import java.time.LocalTime;
@@ -25,6 +27,7 @@ public class DataSeeder implements ApplicationRunner {
     private final OwnerUserRepository ownerUserRepository;
     private final ProfessionalRepository professionalRepository;
     private final MessageTemplateRepository messageTemplateRepository;
+    private final PackageTemplateRepository packageTemplateRepository;
     private final PasswordEncoder passwordEncoder;
     private final AppProperties properties;
 
@@ -32,11 +35,13 @@ public class DataSeeder implements ApplicationRunner {
             OwnerUserRepository ownerUserRepository,
             ProfessionalRepository professionalRepository,
             MessageTemplateRepository messageTemplateRepository,
+            PackageTemplateRepository packageTemplateRepository,
             PasswordEncoder passwordEncoder,
             AppProperties properties) {
         this.ownerUserRepository = ownerUserRepository;
         this.professionalRepository = professionalRepository;
         this.messageTemplateRepository = messageTemplateRepository;
+        this.packageTemplateRepository = packageTemplateRepository;
         this.passwordEncoder = passwordEncoder;
         this.properties = properties;
     }
@@ -47,6 +52,7 @@ public class DataSeeder implements ApplicationRunner {
         seedOwner();
         seedProfessional();
         seedBirthdayTemplate();
+        seedPackageTemplates();
     }
 
     private void seedBirthdayTemplate() {
@@ -79,6 +85,26 @@ public class DataSeeder implements ApplicationRunner {
         owner.setPasswordHash(passwordEncoder.encode(properties.getSeed().getOwnerPassword()));
         ownerUserRepository.save(owner);
         log.info("Usuário dona seed criado: {} ({})", email, desiredName);
+    }
+
+    private void seedPackageTemplates() {
+        if (packageTemplateRepository.count() > 0) {
+            return;
+        }
+        PackageTemplate weekly8 = new PackageTemplate();
+        weekly8.setName("Pacote 8 sessões (semanal)");
+        weekly8.setSessionCount(8);
+        weekly8.setNotes("Sessões semanais ≈ 2 meses. Pausável pela Carol.");
+        weekly8.setActive(true);
+        packageTemplateRepository.save(weekly8);
+
+        PackageTemplate monthly4 = new PackageTemplate();
+        monthly4.setName("Pacote 4 sessões");
+        monthly4.setSessionCount(4);
+        monthly4.setNotes("Pacote curto — frequência combinada com a cliente.");
+        monthly4.setActive(true);
+        packageTemplateRepository.save(monthly4);
+        log.info("Modelos de pacote seed criados");
     }
 
     private void seedProfessional() {

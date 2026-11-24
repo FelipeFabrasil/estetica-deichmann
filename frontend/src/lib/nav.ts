@@ -22,6 +22,16 @@ export const mainNav: NavItem[] = [
     description: "Catálogo e duração",
   },
   {
+    href: "/pacotes",
+    label: "Pacotes",
+    description: "Modelos e contratos de sessões",
+  },
+  {
+    href: "/pacotes/pausados",
+    label: "Pausados",
+    description: "Fila de retorno — pacotes parados",
+  },
+  {
     href: "/profissional",
     label: "Profissional",
     description: "Horários e bloqueios",
