@@ -25,12 +25,16 @@ export default function HomePage() {
   const { user } = useAuth();
   const welcomeName = firstName(user?.name);
   const [failedCount, setFailedCount] = useState(0);
+  const [pausedFollowUpCount, setPausedFollowUpCount] = useState(0);
 
   useEffect(() => {
     if (!user) return;
     api<{ count: number }>("/api/reminders/failed-count")
       .then((r) => setFailedCount(r.count))
       .catch(() => setFailedCount(0));
+    api<{ count: number }>("/api/client-packages/follow-up/count")
+      .then((r) => setPausedFollowUpCount(r.count))
+      .catch(() => setPausedFollowUpCount(0));
   }, [user]);
 
   return (
@@ -66,6 +70,11 @@ export default function HomePage() {
                   {item.href === "/lembretes" && failedCount > 0 ? (
                     <span className="ml-2 align-middle text-base font-sans font-medium text-[var(--danger)]">
                       {failedCount}
+                    </span>
+                  ) : null}
+                  {item.href === "/pacotes/pausados" && pausedFollowUpCount > 0 ? (
+                    <span className="ml-2 align-middle text-base font-sans font-medium text-[var(--danger)]">
+                      {pausedFollowUpCount}
                     </span>
                   ) : null}
                 </p>

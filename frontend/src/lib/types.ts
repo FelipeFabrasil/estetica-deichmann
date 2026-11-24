@@ -22,6 +22,42 @@ export type Client = {
   lastAppointmentLabel?: string | null;
 };
 
+export type PackageStatus = "ativo" | "pausado" | "concluido";
+
+export type PackageTemplate = {
+  id: string;
+  name: string;
+  sessionCount: number;
+  procedureId?: string | null;
+  procedureName?: string | null;
+  notes?: string | null;
+  active: boolean;
+};
+
+export type ClientPackage = {
+  id: string;
+  clientId: string;
+  clientName: string;
+  clientWhatsapp: string;
+  packageTemplateId: string;
+  packageName: string;
+  procedureId?: string | null;
+  procedureName?: string | null;
+  status: PackageStatus;
+  startedAt: string;
+  pausedAt?: string | null;
+  sessionsTotal: number;
+  sessionsUsed: number;
+  daysPaused?: number | null;
+  notes?: string | null;
+};
+
+export type PackageFollowUp = {
+  thresholdDays: number;
+  count: number;
+  items: ClientPackage[];
+};
+
 export type ClientDetail = Client & {
   history: {
     appointmentId: string;
@@ -31,6 +67,7 @@ export type ClientDetail = Client & {
     treatmentNotes?: string | null;
     nextRecommendation?: string | null;
   }[];
+  packages: ClientPackage[];
 };
 
 export type Procedure = {

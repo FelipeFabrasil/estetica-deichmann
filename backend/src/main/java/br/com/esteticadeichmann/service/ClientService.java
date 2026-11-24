@@ -6,6 +6,7 @@ import br.com.esteticadeichmann.repository.AppointmentRepository;
 import br.com.esteticadeichmann.repository.ClientRepository;
 import br.com.esteticadeichmann.web.ApiException;
 import br.com.esteticadeichmann.web.dto.ClientDtos;
+import br.com.esteticadeichmann.web.dto.PackageDtos;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.UUID;
@@ -19,10 +20,15 @@ public class ClientService {
 
     private final ClientRepository clientRepository;
     private final AppointmentRepository appointmentRepository;
+    private final ClientPackageService clientPackageService;
 
-    public ClientService(ClientRepository clientRepository, AppointmentRepository appointmentRepository) {
+    public ClientService(
+            ClientRepository clientRepository,
+            AppointmentRepository appointmentRepository,
+            ClientPackageService clientPackageService) {
         this.clientRepository = clientRepository;
         this.appointmentRepository = appointmentRepository;
+        this.clientPackageService = clientPackageService;
     }
 
     @Transactional(readOnly = true)
@@ -45,6 +51,7 @@ public class ClientService {
                         a.getTreatmentNotes(),
                         a.getNextRecommendation()))
                 .toList();
+        List<PackageDtos.ClientPackageResponse> packages = clientPackageService.list(id, null);
         return new ClientDtos.ClientDetailResponse(
                 client.getId(),
                 client.getName(),
@@ -52,7 +59,8 @@ public class ClientService {
                 client.getEmail(),
                 client.getBirthDate(),
                 client.getNotes(),
-                history);
+                history,
+                packages);
     }
 
     @Transactional
