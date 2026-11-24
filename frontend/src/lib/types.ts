@@ -60,7 +60,6 @@ export type TimeBlock = {
 export type Professional = {
   id: string;
   name: string;
-  active: boolean;
   workHours: WorkHours[];
   blocks: TimeBlock[];
 };

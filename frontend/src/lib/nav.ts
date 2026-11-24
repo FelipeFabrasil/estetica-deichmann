@@ -23,8 +23,8 @@ export const mainNav: NavItem[] = [
   },
   {
     href: "/profissional",
-    label: "Profissionais",
-    description: "Equipe, horários e bloqueios",
+    label: "Profissional",
+    description: "Horários e bloqueios",
   },
   {
     href: "/lembretes",

@@ -4,7 +4,7 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
-import type { Client, Procedure, Professional } from "@/lib/types";
+import type { Client, Procedure } from "@/lib/types";
 import {
   addDays,
   formatDateLong,
@@ -27,13 +27,10 @@ export default function NovoAgendamentoPage() {
   const search = useSearchParams();
   const presetDate = search.get("data") || toInputDate(new Date());
   const presetClient = search.get("cliente") || "";
-  const presetProfessional = search.get("profissional") || "";
 
   const [clients, setClients] = useState<Client[]>([]);
   const [procedures, setProcedures] = useState<Procedure[]>([]);
-  const [professionals, setProfessionals] = useState<Professional[]>([]);
   const [clientId, setClientId] = useState(presetClient);
-  const [professionalId, setProfessionalId] = useState(presetProfessional);
   const [procedureId, setProcedureId] = useState("");
   const [duration, setDuration] = useState(60);
   const [date, setDate] = useState(presetDate);
@@ -50,19 +47,16 @@ export default function NovoAgendamentoPage() {
     Promise.all([
       api<Client[]>("/api/clients"),
       api<Procedure[]>("/api/procedures?active=true"),
-      api<Professional[]>("/api/professionals?active=true"),
-    ]).then(([c, p, pros]) => {
+    ]).then(([c, p]) => {
       setClients(c);
       setProcedures(p);
-      setProfessionals(pros);
       if (!presetClient && c[0]) setClientId(c[0].id);
-      if (!presetProfessional && pros[0]) setProfessionalId(pros[0].id);
       if (p[0]) {
         setProcedureId(p[0].id);
         setDuration(p[0].durationMinutes);
       }
     });
-  }, [presetClient, presetProfessional]);
+  }, [presetClient]);
 
   function onProcedureChange(id: string) {
     setProcedureId(id);
@@ -84,7 +78,6 @@ export default function NovoAgendamentoPage() {
         body: JSON.stringify({
           clientId,
           procedureId,
-          professionalId,
           startAt,
           durationMinutes: Number(duration),
           observations: observations || null,
@@ -141,22 +134,6 @@ export default function NovoAgendamentoPage() {
               + Novo
             </Link>
           </div>
-        </Field>
-
-        <Field label="Profissional">
-          <select
-            className={inputClass}
-            value={professionalId}
-            onChange={(e) => setProfessionalId(e.target.value)}
-            required
-          >
-            <option value="">Selecione…</option>
-            {professionals.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
         </Field>
 
         <Field label="Procedimento">

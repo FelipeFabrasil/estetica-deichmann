@@ -3,12 +3,11 @@ package br.com.esteticadeichmann.web;
 import br.com.esteticadeichmann.service.ProfessionalService;
 import br.com.esteticadeichmann.web.dto.ProfessionalDtos;
 import jakarta.validation.Valid;
-import java.util.List;
 import java.util.UUID;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("/api/professionals")
+@RequestMapping("/api/professional")
 public class ProfessionalController {
 
     private final ProfessionalService professionalService;
@@ -18,42 +17,24 @@ public class ProfessionalController {
     }
 
     @GetMapping
-    public List<ProfessionalDtos.ProfessionalResponse> list(
-            @RequestParam(required = false) Boolean active) {
-        return professionalService.list(active);
+    public ProfessionalDtos.ProfessionalResponse get() {
+        return professionalService.get();
     }
 
-    @GetMapping("/{id}")
-    public ProfessionalDtos.ProfessionalResponse get(@PathVariable UUID id) {
-        return professionalService.get(id);
-    }
-
-    @PostMapping
-    public ProfessionalDtos.ProfessionalResponse create(
-            @Valid @RequestBody ProfessionalDtos.ProfessionalRequest request) {
-        return professionalService.create(request);
-    }
-
-    @PutMapping("/{id}")
+    @PutMapping
     public ProfessionalDtos.ProfessionalResponse update(
-            @PathVariable UUID id, @Valid @RequestBody ProfessionalDtos.ProfessionalRequest request) {
-        return professionalService.update(id, request);
+            @Valid @RequestBody ProfessionalDtos.ProfessionalUpdateRequest request) {
+        return professionalService.update(request);
     }
 
-    @PostMapping("/{id}/deactivate")
-    public ProfessionalDtos.ProfessionalResponse deactivate(@PathVariable UUID id) {
-        return professionalService.deactivate(id);
-    }
-
-    @PostMapping("/{id}/blocks")
+    @PostMapping("/blocks")
     public ProfessionalDtos.ProfessionalResponse addBlock(
-            @PathVariable UUID id, @Valid @RequestBody ProfessionalDtos.TimeBlockRequest request) {
-        return professionalService.addBlock(id, request);
+            @Valid @RequestBody ProfessionalDtos.TimeBlockRequest request) {
+        return professionalService.addBlock(request);
     }
 
-    @DeleteMapping("/{id}/blocks/{blockId}")
-    public ProfessionalDtos.ProfessionalResponse removeBlock(
-            @PathVariable UUID id, @PathVariable UUID blockId) {
-        return professionalService.removeBlock(id, blockId);
+    @DeleteMapping("/blocks/{blockId}")
+    public ProfessionalDtos.ProfessionalResponse removeBlock(@PathVariable UUID blockId) {
+        return professionalService.removeBlock(blockId);
     }
 }

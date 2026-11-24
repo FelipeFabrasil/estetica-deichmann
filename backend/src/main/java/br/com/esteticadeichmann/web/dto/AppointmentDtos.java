@@ -12,7 +12,6 @@ public final class AppointmentDtos {
     public record AppointmentRequest(
             @NotNull UUID clientId,
             @NotNull UUID procedureId,
-            @NotNull UUID professionalId,
             @NotNull LocalDateTime startAt,
             @NotNull @Min(5) Integer durationMinutes,
             String observations) {}
