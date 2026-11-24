@@ -27,13 +27,11 @@ public final class ProfessionalDtos {
     public record ProfessionalResponse(
             UUID id,
             String name,
-            boolean active,
             List<WorkHoursDto> workHours,
             List<TimeBlockDto> blocks) {}
 
-    public record ProfessionalRequest(
+    public record ProfessionalUpdateRequest(
             @NotBlank String name,
-            Boolean active,
             @Valid List<WorkHoursDto> workHours) {}
 
     public record TimeBlockRequest(

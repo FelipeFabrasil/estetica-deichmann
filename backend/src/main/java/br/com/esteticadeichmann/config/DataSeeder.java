@@ -82,11 +82,22 @@ public class DataSeeder implements ApplicationRunner {
     }
 
     private void seedProfessional() {
+        String desiredName = properties.getSeed().getProfessionalName();
+        // Rename legacy seed ("Ana Deichmann") without wiping the DB volume.
+        for (Professional existing : professionalRepository.findAll()) {
+            if ("Ana Deichmann".equalsIgnoreCase(existing.getName())
+                    && desiredName != null
+                    && !desiredName.equals(existing.getName())) {
+                existing.setName(desiredName);
+                professionalRepository.save(existing);
+                log.info("Profissional seed renomeado: Ana Deichmann → {}", desiredName);
+            }
+        }
         if (professionalRepository.count() > 0) {
             return;
         }
         Professional professional = new Professional();
-        professional.setName(properties.getSeed().getProfessionalName());
+        professional.setName(desiredName);
         professional.setActive(true);
         for (int day = 1; day <= 5; day++) {
             WorkHours hours = new WorkHours();
