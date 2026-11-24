@@ -15,8 +15,12 @@ public class OwnerUser {
     @Column(nullable = false, unique = true)
     private String email;
 
-    @Column(nullable = false)
+    /** Null until Carol defines her password via invite code (first access). */
+    @Column
     private String passwordHash;
+
+    @Column(nullable = false)
+    private boolean mustChangePassword = true;
 
     @Column(nullable = false)
     private String name;
@@ -46,6 +50,18 @@ public class OwnerUser {
 
     public void setPasswordHash(String passwordHash) {
         this.passwordHash = passwordHash;
+    }
+
+    public boolean isMustChangePassword() {
+        return mustChangePassword;
+    }
+
+    public void setMustChangePassword(boolean mustChangePassword) {
+        this.mustChangePassword = mustChangePassword;
+    }
+
+    public boolean needsPasswordSetup() {
+        return mustChangePassword || passwordHash == null || passwordHash.isBlank();
     }
 
     public String getName() {

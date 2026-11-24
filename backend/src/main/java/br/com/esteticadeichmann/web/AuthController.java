@@ -22,6 +22,16 @@ public class AuthController {
         return authService.login(request);
     }
 
+    @GetMapping("/status")
+    public AuthDtos.AuthStatusResponse status(@RequestParam String email) {
+        return authService.status(email);
+    }
+
+    @PostMapping("/setup-password")
+    public AuthDtos.LoginResponse setupPassword(@Valid @RequestBody AuthDtos.SetupPasswordRequest request) {
+        return authService.setupPassword(request);
+    }
+
     @GetMapping("/me")
     public AuthDtos.MeResponse me(@AuthenticationPrincipal OwnerUserDetails user) {
         return new AuthDtos.MeResponse(user.getId().toString(), user.getName(), user.getUsername());

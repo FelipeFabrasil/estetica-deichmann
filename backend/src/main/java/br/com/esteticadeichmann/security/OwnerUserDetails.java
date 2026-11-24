@@ -18,7 +18,8 @@ public class OwnerUserDetails implements UserDetails {
     public OwnerUserDetails(OwnerUser user) {
         this.id = user.getId();
         this.email = user.getEmail();
-        this.passwordHash = user.getPasswordHash();
+        // Never null for Spring Security matching; empty hash cannot match a real password.
+        this.passwordHash = user.getPasswordHash() != null ? user.getPasswordHash() : "";
         this.name = user.getName();
     }
 

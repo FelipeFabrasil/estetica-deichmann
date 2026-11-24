@@ -7,11 +7,16 @@ import { useAuth } from "@/components/AuthProvider";
 import { Alert, Button, Field, inputClass } from "@/components/ui";
 import type { ApiError } from "@/lib/api";
 
+type Step = "email" | "login" | "setup";
+
 export default function LoginPage() {
-  const { login, user, loading } = useAuth();
+  const { login, setupPassword, checkPasswordStatus, user, loading } = useAuth();
   const router = useRouter();
+  const [step, setStep] = useState<Step>("email");
   const [email, setEmail] = useState("dona@esteticadeichmann.com.br");
-  const [password, setPassword] = useState("deichmann123");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [inviteCode, setInviteCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -19,7 +24,25 @@ export default function LoginPage() {
     if (!loading && user) router.replace("/");
   }, [loading, user, router]);
 
-  async function onSubmit(e: FormEvent) {
+  async function onContinueEmail(e: FormEvent) {
+    e.preventDefault();
+    setSubmitting(true);
+    setError(null);
+    try {
+      const needsSetup = await checkPasswordStatus(email);
+      setPassword("");
+      setConfirmPassword("");
+      setInviteCode("");
+      setStep(needsSetup ? "setup" : "login");
+    } catch (err) {
+      const apiErr = err as ApiError;
+      setError(apiErr.message || "Não foi possível verificar o e-mail");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function onLogin(e: FormEvent) {
     e.preventDefault();
     setSubmitting(true);
     setError(null);
@@ -32,6 +55,37 @@ export default function LoginPage() {
     } finally {
       setSubmitting(false);
     }
+  }
+
+  async function onSetup(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    if (password.length < 8) {
+      setError("A senha deve ter pelo menos 8 caracteres");
+      return;
+    }
+    if (password !== confirmPassword) {
+      setError("As senhas não coincidem");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await setupPassword(email, inviteCode, password);
+      router.replace("/");
+    } catch (err) {
+      const apiErr = err as ApiError;
+      setError(apiErr.message || "Não foi possível criar a senha");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  function backToEmail() {
+    setStep("email");
+    setPassword("");
+    setConfirmPassword("");
+    setInviteCode("");
+    setError(null);
   }
 
   return (
@@ -51,37 +105,135 @@ export default function LoginPage() {
             Esteta Cosmetóloga
           </p>
           <p className="mt-2 text-sm text-[var(--muted)]">· @esteticadeichmann ·</p>
-          <p className="mt-4 text-base text-[var(--muted)]">Acesso da dona</p>
+          <p className="mt-4 text-base text-[var(--muted)]">
+            {step === "setup" ? "Criar senha" : "Acesso da dona"}
+          </p>
         </div>
-        <form
-          onSubmit={onSubmit}
-          className="space-y-4 rounded-2xl border border-[var(--line)] bg-[var(--panel)]/95 p-6 shadow-[0_24px_60px_-28px_rgba(51,51,51,0.28)]"
-        >
-          <Field label="E-mail">
-            <input
-              className={inputClass}
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              autoComplete="username"
-            />
-          </Field>
-          <Field label="Senha">
-            <input
-              className={inputClass}
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              autoComplete="current-password"
-            />
-          </Field>
-          {error ? <Alert tone="error">{error}</Alert> : null}
-          <Button type="submit" className="w-full" disabled={submitting}>
-            {submitting ? "Entrando…" : "Entrar"}
-          </Button>
-        </form>
+
+        {step === "email" ? (
+          <form
+            onSubmit={onContinueEmail}
+            className="space-y-4 rounded-2xl border border-[var(--line)] bg-[var(--panel)]/95 p-6 shadow-[0_24px_60px_-28px_rgba(51,51,51,0.28)]"
+          >
+            <Field label="E-mail">
+              <input
+                className={inputClass}
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                autoComplete="username"
+              />
+            </Field>
+            {error ? <Alert tone="error">{error}</Alert> : null}
+            <Button type="submit" className="w-full" disabled={submitting}>
+              {submitting ? "Verificando…" : "Continuar"}
+            </Button>
+          </form>
+        ) : null}
+
+        {step === "login" ? (
+          <form
+            onSubmit={onLogin}
+            className="space-y-4 rounded-2xl border border-[var(--line)] bg-[var(--panel)]/95 p-6 shadow-[0_24px_60px_-28px_rgba(51,51,51,0.28)]"
+          >
+            <Field label="E-mail">
+              <input
+                className={inputClass}
+                type="email"
+                value={email}
+                readOnly
+                autoComplete="username"
+              />
+            </Field>
+            <Field label="Senha">
+              <input
+                className={inputClass}
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                autoComplete="current-password"
+                autoFocus
+              />
+            </Field>
+            {error ? <Alert tone="error">{error}</Alert> : null}
+            <Button type="submit" className="w-full" disabled={submitting}>
+              {submitting ? "Entrando…" : "Entrar"}
+            </Button>
+            <button
+              type="button"
+              onClick={backToEmail}
+              className="w-full text-center text-sm text-[var(--muted)] underline-offset-2 hover:underline"
+            >
+              Trocar e-mail
+            </button>
+          </form>
+        ) : null}
+
+        {step === "setup" ? (
+          <form
+            onSubmit={onSetup}
+            className="space-y-4 rounded-2xl border border-[var(--line)] bg-[var(--panel)]/95 p-6 shadow-[0_24px_60px_-28px_rgba(51,51,51,0.28)]"
+          >
+            <p className="text-sm text-[var(--muted)]">
+              Primeiro acesso: use o código que o Felipe te passou e escolha sua senha.
+            </p>
+            <Field label="E-mail">
+              <input
+                className={inputClass}
+                type="email"
+                value={email}
+                readOnly
+                autoComplete="username"
+              />
+            </Field>
+            <Field label="Código de convite">
+              <input
+                className={inputClass}
+                type="text"
+                value={inviteCode}
+                onChange={(e) => setInviteCode(e.target.value)}
+                required
+                autoComplete="one-time-code"
+                autoFocus
+              />
+            </Field>
+            <Field label="Nova senha">
+              <input
+                className={inputClass}
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                minLength={8}
+                autoComplete="new-password"
+              />
+            </Field>
+            <Field label="Confirmar senha">
+              <input
+                className={inputClass}
+                type="password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                required
+                minLength={8}
+                autoComplete="new-password"
+              />
+            </Field>
+            {error ? <Alert tone="error">{error}</Alert> : null}
+            <Button type="submit" className="w-full" disabled={submitting}>
+              {submitting ? "Salvando…" : "Criar senha e entrar"}
+            </Button>
+            <button
+              type="button"
+              onClick={backToEmail}
+              className="w-full text-center text-sm text-[var(--muted)] underline-offset-2 hover:underline"
+            >
+              Trocar e-mail
+            </button>
+          </form>
+        ) : null}
       </div>
     </div>
   );

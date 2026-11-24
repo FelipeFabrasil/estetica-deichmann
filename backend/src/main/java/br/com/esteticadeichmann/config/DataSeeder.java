@@ -92,22 +92,43 @@ public class DataSeeder implements ApplicationRunner {
     private void seedOwner() {
         String email = properties.getSeed().getOwnerEmail();
         String desiredName = properties.getSeed().getOwnerName();
+        String seedPassword = properties.getSeed().getOwnerPassword();
         var existing = ownerUserRepository.findByEmailIgnoreCase(email);
         if (existing.isPresent()) {
             OwnerUser owner = existing.get();
+            boolean changed = false;
             if (desiredName != null && !desiredName.equals(owner.getName())) {
                 owner.setName(desiredName);
-                ownerUserRepository.save(owner);
+                changed = true;
                 log.info("Nome da dona seed atualizado para: {}", desiredName);
+            }
+            // Legacy seed password → first-access invite setup (Carol creates her own).
+            if (owner.getPasswordHash() != null
+                    && seedPassword != null
+                    && !seedPassword.isBlank()
+                    && passwordEncoder.matches(seedPassword, owner.getPasswordHash())) {
+                owner.setPasswordHash(null);
+                owner.setMustChangePassword(true);
+                changed = true;
+                log.info(
+                        "Senha seed removida; {} deve criar senha com o código de convite (OWNER_INVITE_CODE)",
+                        email);
+            }
+            if (changed) {
+                ownerUserRepository.save(owner);
             }
             return;
         }
         OwnerUser owner = new OwnerUser();
         owner.setEmail(email);
         owner.setName(desiredName);
-        owner.setPasswordHash(passwordEncoder.encode(properties.getSeed().getOwnerPassword()));
+        owner.setPasswordHash(null);
+        owner.setMustChangePassword(true);
         ownerUserRepository.save(owner);
-        log.info("Usuário dona seed criado: {} ({})", email, desiredName);
+        log.info(
+                "Usuário dona seed criado sem senha (primeiro acesso com convite): {} ({})",
+                email,
+                desiredName);
     }
 
     private PackageTemplate seedPackageTemplates() {

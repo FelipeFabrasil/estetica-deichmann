@@ -16,6 +16,8 @@ type AuthContextValue = {
   user: User | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
+  setupPassword: (email: string, inviteCode: string, password: string) => Promise<void>;
+  checkPasswordStatus: (email: string) => Promise<boolean>;
   logout: () => void;
 };
 
@@ -40,15 +42,43 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       .finally(() => setLoading(false));
   }, []);
 
-  const login = useCallback(async (email: string, password: string) => {
-    const res = await api<{ token: string; name: string; email: string }>(
-      "/api/auth/login",
-      { method: "POST", body: JSON.stringify({ email, password }) },
-    );
-    setToken(res.token);
-    setUser({ id: "", name: res.name, email: res.email });
+  const applySession = useCallback(async (token: string, name: string, email: string) => {
+    setToken(token);
+    setUser({ id: "", name, email });
     const me = await api<{ id: string; name: string; email: string }>("/api/auth/me");
     setUser(me);
+  }, []);
+
+  const login = useCallback(
+    async (email: string, password: string) => {
+      const res = await api<{ token: string; name: string; email: string }>(
+        "/api/auth/login",
+        { method: "POST", body: JSON.stringify({ email, password }) },
+      );
+      await applySession(res.token, res.name, res.email);
+    },
+    [applySession],
+  );
+
+  const setupPassword = useCallback(
+    async (email: string, inviteCode: string, password: string) => {
+      const res = await api<{ token: string; name: string; email: string }>(
+        "/api/auth/setup-password",
+        {
+          method: "POST",
+          body: JSON.stringify({ email, inviteCode, password }),
+        },
+      );
+      await applySession(res.token, res.name, res.email);
+    },
+    [applySession],
+  );
+
+  const checkPasswordStatus = useCallback(async (email: string) => {
+    const res = await api<{ needsPasswordSetup: boolean }>(
+      `/api/auth/status?email=${encodeURIComponent(email.trim())}`,
+    );
+    return res.needsPasswordSetup;
   }, []);
 
   const logout = useCallback(() => {
@@ -58,8 +88,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ user, loading, login, logout }),
-    [user, loading, login, logout],
+    () => ({ user, loading, login, setupPassword, checkPasswordStatus, logout }),
+    [user, loading, login, setupPassword, checkPasswordStatus, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -79,6 +79,7 @@ public class AppProperties {
     public static class Seed {
         private String ownerEmail;
         private String ownerPassword;
+        private String ownerInviteCode;
         private String ownerName;
         private String professionalName;
 
@@ -96,6 +97,14 @@ public class AppProperties {
 
         public void setOwnerPassword(String ownerPassword) {
             this.ownerPassword = ownerPassword;
+        }
+
+        public String getOwnerInviteCode() {
+            return ownerInviteCode;
+        }
+
+        public void setOwnerInviteCode(String ownerInviteCode) {
+            this.ownerInviteCode = ownerInviteCode;
         }
 
         public String getOwnerName() {
