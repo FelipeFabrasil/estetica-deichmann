@@ -11,10 +11,10 @@ Stack: **Spring Boot + PostgreSQL + Spring Security + Scheduler** · **Next.js (
 ## Estrutura
 
 ```
-backend/          API Spring Boot (Java 21)
-frontend/         App Next.js
-docs/             Guias (WhatsApp / Evolution)
-docker-compose.yml  PostgreSQL (+ Evolution opcional, profile evolution)
+backend/          API Spring Boot (Java 21) + Dockerfile + fly.toml
+frontend/         App Next.js + Dockerfile + fly.toml
+docs/             Guias (WhatsApp / Evolution / Fly)
+docker-compose.yml  PostgreSQL local (+ Evolution opcional, profile evolution)
 .env.example        Chaves EVOLUTION_* alinhadas ao compose
 ```
 
@@ -129,6 +129,32 @@ BACKEND_URL=http://127.0.0.1:8080
 ```
 
 Só defina `NEXT_PUBLIC_API_URL=http://localhost:8080` se quiser falar com a API **direto** (sem proxy).
+
+O proxy `/api` roda em runtime (`src/app/api/[...path]/route.ts`) lendo `BACKEND_URL` — funciona no `next dev` e na imagem Docker/Fly sem rebuild ao mudar o host da API.
+
+## Deploy no Fly.io
+
+Produção recomendada: **Fly Postgres** + app **API** + app **frontend** (sem secrets no Git).
+
+| App | Config | Porta interna |
+|-----|--------|---------------|
+| `estetica-deichmann-api` | `backend/fly.toml` + `backend/Dockerfile` | `8080` |
+| `estetica-deichmann-web` | `frontend/fly.toml` + `frontend/Dockerfile` | `3000` |
+
+Segredos via CLI (exemplos — valores reais só na sua máquina):
+
+```bash
+# API (após fly postgres attach, que já define DATABASE_URL)
+fly secrets set JWT_SECRET="..." OWNER_INVITE_CODE="..." \
+  CORS_ORIGINS="https://estetica-deichmann-web.fly.dev" \
+  -a estetica-deichmann-api
+
+# Frontend → API na rede privada Fly
+fly secrets set BACKEND_URL="http://estetica-deichmann-api.internal:8080" \
+  -a estetica-deichmann-web
+```
+
+Passo a passo completo (`fly auth`, `fly launch`, Postgres, deploy, health): **[docs/deploy-fly.md](./docs/deploy-fly.md)**.
 
 ## Escopo MVP
 
