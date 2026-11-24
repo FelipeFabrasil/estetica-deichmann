@@ -3,7 +3,6 @@ package br.com.esteticadeichmann.domain;
 import jakarta.persistence.*;
 import java.time.Instant;
 import java.util.UUID;
-import org.hibernate.annotations.ColumnDefault;
 
 @Entity
 @Table(name = "owner_users")
@@ -21,13 +20,13 @@ public class OwnerUser {
     private String passwordHash;
 
     /**
-     * Must ship a DB DEFAULT: Hibernate ddl-auto {@code update} adds this column on existing
-     * Postgres volumes; {@code NOT NULL} without DEFAULT fails when {@code owner_users} already
-     * has rows (typical local Docker volume after #23).
+     * Nullable on purpose: Hibernate {@code ddl-auto: update} must be able to
+     * {@code ADD COLUMN} on existing Postgres volumes that already have rows.
+     * A {@code NOT NULL} column without DEFAULT fails with nulls on those rows
+     * (crash after #23). Null means "legacy / not forced" — see {@link #needsPasswordSetup()}.
      */
-    @Column(nullable = false)
-    @ColumnDefault("true")
-    private boolean mustChangePassword = true;
+    @Column
+    private Boolean mustChangePassword;
 
     @Column(nullable = false)
     private String name;
@@ -60,7 +59,7 @@ public class OwnerUser {
     }
 
     public boolean isMustChangePassword() {
-        return mustChangePassword;
+        return Boolean.TRUE.equals(mustChangePassword);
     }
 
     public void setMustChangePassword(boolean mustChangePassword) {
@@ -68,7 +67,10 @@ public class OwnerUser {
     }
 
     public boolean needsPasswordSetup() {
-        return mustChangePassword || passwordHash == null || passwordHash.isBlank();
+        if (passwordHash == null || passwordHash.isBlank()) {
+            return true;
+        }
+        return Boolean.TRUE.equals(mustChangePassword);
     }
 
     public String getName() {
