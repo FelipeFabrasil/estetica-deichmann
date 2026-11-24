@@ -3,6 +3,7 @@ package br.com.esteticadeichmann.domain;
 import jakarta.persistence.*;
 import java.time.Instant;
 import java.util.UUID;
+import org.hibernate.annotations.ColumnDefault;
 
 @Entity
 @Table(name = "owner_users")
@@ -19,7 +20,13 @@ public class OwnerUser {
     @Column
     private String passwordHash;
 
+    /**
+     * Must ship a DB DEFAULT: Hibernate ddl-auto {@code update} adds this column on existing
+     * Postgres volumes; {@code NOT NULL} without DEFAULT fails when {@code owner_users} already
+     * has rows (typical local Docker volume after #23).
+     */
     @Column(nullable = false)
+    @ColumnDefault("true")
     private boolean mustChangePassword = true;
 
     @Column(nullable = false)
