@@ -180,6 +180,7 @@ Esvazie `EVOLUTION_*` no backend e reinicie. Envios voltam a ser simulados (úti
 | `localhost:8081` connection refused (Windows) | Compose antigo com `network_mode: host` — faça `git pull` e suba de novo; o profile usa bridge + `8081:8081` |
 | Erro montando `./.tmp/evolution.env` | Compose antigo — o mount foi removido; `git pull` e suba sem criar esse arquivo |
 | QR não conecta / estado `close` | Gere QR de novo (`/instance/connect/...`); evite dois aparelhos com o mesmo número se a sessão antiga ainda existir; `docker compose --profile evolution restart evolution-api` |
+| QR com `qrcode.count: 0` / status `connecting` (Docker Desktop Windows) | Logs em loop `Browser: Chrome,Chrome,<versão-WSL>` — o compose precisa de `CONFIG_SESSION_PHONE_VERSION` (ex. `2.3000.1015901307`) + CLIENT/NAME `Chrome`. Faça `git pull`, `docker compose --profile evolution up -d --force-recreate evolution-api`, **apague a instância antiga** (`DELETE /instance/delete/${INSTANCE}`) e **crie de novo** (passo 2); sessão antiga fica sem o fingerprint certo |
 | QR falha com IPv6 quebrado | O compose já define `NODE_OPTIONS=--dns-result-order=ipv4first`; reinicie o container |
 | Mensagem não chega | Número com DDI `55` + DDD + celular; WhatsApp precisa ter conversado / número válido; veja `docker logs estetica-evolution-api` |
 | Porta 8081 ocupada | Altere o mapeamento em `docker-compose.yml` (`"8082:8081"`) e atualize `EVOLUTION_API_URL` / `EVOLUTION_SERVER_URL` |
