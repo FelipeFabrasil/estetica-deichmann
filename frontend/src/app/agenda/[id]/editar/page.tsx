@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
-import type { Appointment, Client, Procedure } from "@/lib/types";
+import type { Appointment, Client, Procedure, Professional } from "@/lib/types";
 import { parseLocal, toInputDate, toInputTime } from "@/lib/format";
 import { Alert, Button, ButtonLink, Field, PageHeader, SkeletonList, inputClass } from "@/components/ui";
 
@@ -13,7 +13,9 @@ export default function EditarAgendamentoPage() {
   const [loading, setLoading] = useState(true);
   const [clients, setClients] = useState<Client[]>([]);
   const [procedures, setProcedures] = useState<Procedure[]>([]);
+  const [professionals, setProfessionals] = useState<Professional[]>([]);
   const [clientId, setClientId] = useState("");
+  const [professionalId, setProfessionalId] = useState("");
   const [procedureId, setProcedureId] = useState("");
   const [duration, setDuration] = useState(60);
   const [date, setDate] = useState("");
@@ -27,11 +29,27 @@ export default function EditarAgendamentoPage() {
       api<Appointment>(`/api/appointments/${id}`),
       api<Client[]>("/api/clients"),
       api<Procedure[]>("/api/procedures"),
+      api<Professional[]>("/api/professionals?active=true"),
     ])
-      .then(([a, c, p]) => {
+      .then(([a, c, p, pros]) => {
         setClients(c);
         setProcedures(p);
+        const withCurrent =
+          a.professionalId && !pros.some((x) => x.id === a.professionalId)
+            ? [
+                ...pros,
+                {
+                  id: a.professionalId,
+                  name: a.professionalName,
+                  active: false,
+                  workHours: [],
+                  blocks: [],
+                } satisfies Professional,
+              ]
+            : pros;
+        setProfessionals(withCurrent);
         setClientId(a.clientId);
+        setProfessionalId(a.professionalId);
         setProcedureId(a.procedureId);
         setDuration(a.durationMinutes);
         const start = parseLocal(a.startAt);
@@ -53,6 +71,7 @@ export default function EditarAgendamentoPage() {
         body: JSON.stringify({
           clientId,
           procedureId,
+          professionalId,
           startAt: `${date}T${time}:00`,
           durationMinutes: Number(duration),
           observations: observations || null,
@@ -79,6 +98,21 @@ export default function EditarAgendamentoPage() {
           <select className={inputClass} value={clientId} onChange={(e) => setClientId(e.target.value)} required>
             {clients.map((c) => (
               <option key={c.id} value={c.id}>{c.name}</option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Profissional">
+          <select
+            className={inputClass}
+            value={professionalId}
+            onChange={(e) => setProfessionalId(e.target.value)}
+            required
+          >
+            {professionals.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+                {p.active ? "" : " (inativo)"}
+              </option>
             ))}
           </select>
         </Field>

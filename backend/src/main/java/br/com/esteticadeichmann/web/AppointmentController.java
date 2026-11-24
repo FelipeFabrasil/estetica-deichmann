@@ -21,8 +21,9 @@ public class AppointmentController {
     @GetMapping("/agenda")
     public AppointmentDtos.AgendaResponse agenda(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
-        return appointmentService.agenda(from, to);
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) UUID professionalId) {
+        return appointmentService.agenda(from, to, professionalId);
     }
 
     @GetMapping("/{id}")

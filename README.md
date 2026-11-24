@@ -119,7 +119,7 @@ Só defina `NEXT_PUBLIC_API_URL=http://localhost:8080` se quiser falar com a API
 ## Escopo MVP
 
 - Login exclusivo da dona (JWT)
-- 1 profissional (recurso da agenda)
+- Profissionais da agenda (vários, com horários e bloqueios)
 - Clientes, procedimentos, agendamentos com conflito
 - Registro de atendimento (anotações + recomendação)
 - Lembrete WhatsApp 24h + tela de falhas / reenvio
@@ -136,9 +136,9 @@ Telas: `/login`, `/agenda`, `/clientes`, `/procedimentos`, `/profissional`, `/le
 | POST | `/api/auth/login` | Login |
 | GET | `/api/clients` | Lista / busca |
 | CRUD | `/api/procedures` | Procedimentos |
-| GET/PUT | `/api/professional` | Profissional + horários |
-| GET | `/api/appointments/agenda?from=&to=` | Agenda |
-| POST/PUT | `/api/appointments` | Criar / remarcar |
+| CRUD | `/api/professionals` | Profissionais + horários / bloqueios |
+| GET | `/api/appointments/agenda?from=&to=&professionalId=` | Agenda por profissional |
+| POST/PUT | `/api/appointments` | Criar / remarcar (com `professionalId`) |
 | POST | `/api/appointments/{id}/confirm\|complete\|cancel\|no-show` | Status |
 | GET | `/api/reminders` | Lembretes WA 24h |
 | POST | `/api/reminders/{id}/resend` | Reenviar lembrete |

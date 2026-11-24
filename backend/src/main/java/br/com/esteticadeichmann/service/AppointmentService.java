@@ -51,8 +51,10 @@ public class AppointmentService {
     }
 
     @Transactional(readOnly = true)
-    public AppointmentDtos.AgendaResponse agenda(LocalDate from, LocalDate to) {
-        Professional professional = professionalService.requireProfessional();
+    public AppointmentDtos.AgendaResponse agenda(LocalDate from, LocalDate to, UUID professionalId) {
+        Professional professional = professionalId == null
+                ? professionalService.requireFirstActiveOrAny()
+                : professionalService.requireProfessional(professionalId);
         LocalDateTime rangeStart = from.atStartOfDay();
         LocalDateTime rangeEnd = to.plusDays(1).atStartOfDay();
 
@@ -84,7 +86,7 @@ public class AppointmentService {
 
     @Transactional
     public AppointmentDtos.AppointmentResponse create(AppointmentDtos.AppointmentRequest request) {
-        Professional professional = professionalService.requireProfessional();
+        Professional professional = professionalService.requireActiveProfessional(request.professionalId());
         Client client = clientRepository.findById(request.clientId())
                 .orElseThrow(() -> ApiException.notFound("Cliente não encontrado"));
         Procedure procedure = procedureRepository.findById(request.procedureId())
@@ -120,6 +122,11 @@ public class AppointmentService {
             throw ApiException.badRequest("Não é possível remarcar este agendamento");
         }
 
+        Professional professional = professionalService.requireProfessional(request.professionalId());
+        boolean sameProfessional = professional.getId().equals(appointment.getProfessional().getId());
+        if (!professional.isActive() && !sameProfessional) {
+            throw ApiException.badRequest("Profissional inativo");
+        }
         Client client = clientRepository.findById(request.clientId())
                 .orElseThrow(() -> ApiException.notFound("Cliente não encontrado"));
         Procedure procedure = procedureRepository.findById(request.procedureId())
@@ -127,10 +134,11 @@ public class AppointmentService {
 
         LocalDateTime startAt = request.startAt();
         LocalDateTime endAt = startAt.plusMinutes(request.durationMinutes());
-        validateSlot(appointment.getProfessional(), startAt, endAt, appointment.getId());
+        validateSlot(professional, startAt, endAt, appointment.getId());
 
         appointment.setClient(client);
         appointment.setProcedure(procedure);
+        appointment.setProfessional(professional);
         appointment.setStartAt(startAt);
         appointment.setEndAt(endAt);
         appointment.setDurationMinutes(request.durationMinutes());

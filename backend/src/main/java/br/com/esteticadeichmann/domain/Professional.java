@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import org.hibernate.annotations.ColumnDefault;
 
 @Entity
 @Table(name = "professionals")
@@ -16,6 +17,10 @@ public class Professional {
 
     @Column(nullable = false)
     private String name;
+
+    @Column(nullable = false)
+    @ColumnDefault("true")
+    private boolean active = true;
 
     @OneToMany(mappedBy = "professional", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("dayOfWeek ASC")
@@ -50,6 +55,14 @@ public class Professional {
 
     public void setName(String name) {
         this.name = name;
+    }
+
+    public boolean isActive() {
+        return active;
+    }
+
+    public void setActive(boolean active) {
+        this.active = active;
     }
 
     public List<WorkHours> getWorkHours() {
