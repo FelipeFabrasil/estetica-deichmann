@@ -72,7 +72,7 @@ export default function HomePage() {
                       {failedCount}
                     </span>
                   ) : null}
-                  {item.href === "/pacotes/pausados" && pausedFollowUpCount > 0 ? (
+                  {item.href === "/pacotes" && pausedFollowUpCount > 0 ? (
                     <span className="ml-2 align-middle text-base font-sans font-medium text-[var(--danger)]">
                       {pausedFollowUpCount}
                     </span>

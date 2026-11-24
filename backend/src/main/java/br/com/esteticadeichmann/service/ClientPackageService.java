@@ -207,12 +207,13 @@ public class ClientPackageService {
     }
 
     private ClientPackageStatus parseStatus(String raw) {
-        String normalized = raw.trim().toUpperCase(Locale.ROOT).replace('-', '_');
-        try {
-            return ClientPackageStatus.valueOf(normalized);
-        } catch (IllegalArgumentException ex) {
-            throw ApiException.badRequest("Status inválido: " + raw);
-        }
+        String normalized = raw.trim().toLowerCase(Locale.ROOT).replace('-', '_');
+        return switch (normalized) {
+            case "ativo", "active" -> ClientPackageStatus.ACTIVE;
+            case "pausado", "paused" -> ClientPackageStatus.PAUSED;
+            case "concluido", "completed" -> ClientPackageStatus.COMPLETED;
+            default -> throw ApiException.badRequest("Status inválido: " + raw);
+        };
     }
 
     PackageDtos.ClientPackageResponse toResponse(ClientPackage contract) {

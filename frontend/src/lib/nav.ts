@@ -24,12 +24,7 @@ export const mainNav: NavItem[] = [
   {
     href: "/pacotes",
     label: "Pacotes",
-    description: "Modelos e contratos de sessões",
-  },
-  {
-    href: "/pacotes/pausados",
-    label: "Pausados",
-    description: "Fila de retorno — pacotes parados",
+    description: "Clientes com pacote ativo ou pausado",
   },
   {
     href: "/profissional",
