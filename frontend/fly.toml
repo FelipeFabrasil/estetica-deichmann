@@ -1,0 +1,28 @@
+# Fly.io — Frontend (Next.js)
+# Deploy from this directory:  cd frontend && fly deploy
+# Set BACKEND_URL to the API private DNS after the API app exists.
+
+app = "estetica-deichmann-web"
+primary_region = "gru"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[http_service]
+  internal_port = 3000
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 1
+  processes = ["app"]
+
+  [[http_service.checks]]
+    interval = "15s"
+    timeout = "5s"
+    grace_period = "60s"
+    method = "GET"
+    path = "/"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"
