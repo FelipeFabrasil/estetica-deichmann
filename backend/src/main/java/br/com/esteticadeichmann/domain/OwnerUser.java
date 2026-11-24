@@ -19,8 +19,14 @@ public class OwnerUser {
     @Column
     private String passwordHash;
 
-    @Column(nullable = false)
-    private boolean mustChangePassword = true;
+    /**
+     * Nullable on purpose: Hibernate {@code ddl-auto: update} must be able to
+     * {@code ADD COLUMN} on existing Postgres volumes that already have rows.
+     * A {@code NOT NULL} column without DEFAULT fails with nulls on those rows
+     * (crash after #23). Null means "legacy / not forced" — see {@link #needsPasswordSetup()}.
+     */
+    @Column
+    private Boolean mustChangePassword;
 
     @Column(nullable = false)
     private String name;
@@ -53,7 +59,7 @@ public class OwnerUser {
     }
 
     public boolean isMustChangePassword() {
-        return mustChangePassword;
+        return Boolean.TRUE.equals(mustChangePassword);
     }
 
     public void setMustChangePassword(boolean mustChangePassword) {
@@ -61,7 +67,10 @@ public class OwnerUser {
     }
 
     public boolean needsPasswordSetup() {
-        return mustChangePassword || passwordHash == null || passwordHash.isBlank();
+        if (passwordHash == null || passwordHash.isBlank()) {
+            return true;
+        }
+        return Boolean.TRUE.equals(mustChangePassword);
     }
 
     public String getName() {

@@ -73,6 +73,8 @@ API em `http://localhost:8080`.
 
 Em produção, defina um código forte: `OWNER_INVITE_CODE=...` (veja `backend/.env.example`). Bancos antigos que ainda tinham a senha seed `deichmann123` são migrados automaticamente para o fluxo de criar senha na próxima subida da API.
 
+Se `mvn spring-boot:run` falhar após o PR de primeiro acesso com erro em `must_change_password` / `owner_users` (volume Postgres já existente), puxe a correção que adiciona a coluna como **nullable** (segura para linhas existentes) e suba de novo. Alternativa rápida: `docker compose down -v && docker compose up -d` (apaga o volume local).
+
 Ao reiniciar a API, o seed renomeia automaticamente `Ana Deichmann` → `Carolina Deichmann` se ainda existir no banco. Se você cadastrou profissionais extras pela UX multi (PR #16), a agenda usa só o primeiro; para limpar de vez: `docker compose down -v && docker compose up -d` e suba a API de novo.
 
 ### Evolution API (WhatsApp)
