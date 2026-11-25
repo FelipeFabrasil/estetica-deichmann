@@ -7,13 +7,13 @@ import { useAuth } from "@/components/AuthProvider";
 import { Alert, Button, Field, inputClass } from "@/components/ui";
 import type { ApiError } from "@/lib/api";
 
-type Step = "email" | "login" | "setup";
+type Step = "username" | "login" | "setup";
 
 export default function LoginPage() {
   const { login, setupPassword, checkPasswordStatus, user, loading } = useAuth();
   const router = useRouter();
-  const [step, setStep] = useState<Step>("email");
-  const [email, setEmail] = useState("dona@esteticadeichmann.com.br");
+  const [step, setStep] = useState<Step>("username");
+  const [username, setUsername] = useState("carol");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [inviteCode, setInviteCode] = useState("");
@@ -24,19 +24,19 @@ export default function LoginPage() {
     if (!loading && user) router.replace("/");
   }, [loading, user, router]);
 
-  async function onContinueEmail(e: FormEvent) {
+  async function onContinueUsername(e: FormEvent) {
     e.preventDefault();
     setSubmitting(true);
     setError(null);
     try {
-      const needsSetup = await checkPasswordStatus(email);
+      const needsSetup = await checkPasswordStatus(username);
       setPassword("");
       setConfirmPassword("");
       setInviteCode("");
       setStep(needsSetup ? "setup" : "login");
     } catch (err) {
       const apiErr = err as ApiError;
-      setError(apiErr.message || "Não foi possível verificar o e-mail");
+      setError(apiErr.message || "Não foi possível verificar o usuário");
     } finally {
       setSubmitting(false);
     }
@@ -47,7 +47,7 @@ export default function LoginPage() {
     setSubmitting(true);
     setError(null);
     try {
-      await login(email, password);
+      await login(username, password);
       router.replace("/");
     } catch (err) {
       const apiErr = err as ApiError;
@@ -70,7 +70,7 @@ export default function LoginPage() {
     }
     setSubmitting(true);
     try {
-      await setupPassword(email, inviteCode, password);
+      await setupPassword(username, inviteCode, password);
       router.replace("/");
     } catch (err) {
       const apiErr = err as ApiError;
@@ -80,8 +80,8 @@ export default function LoginPage() {
     }
   }
 
-  function backToEmail() {
-    setStep("email");
+  function backToUsername() {
+    setStep("username");
     setPassword("");
     setConfirmPassword("");
     setInviteCode("");
@@ -110,19 +110,21 @@ export default function LoginPage() {
           </p>
         </div>
 
-        {step === "email" ? (
+        {step === "username" ? (
           <form
-            onSubmit={onContinueEmail}
+            onSubmit={onContinueUsername}
             className="space-y-4 rounded-2xl border border-[var(--line)] bg-[var(--panel)]/95 p-6 shadow-[0_24px_60px_-28px_rgba(51,51,51,0.28)]"
           >
-            <Field label="E-mail">
+            <Field label="Usuário">
               <input
                 className={inputClass}
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                type="text"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
                 required
                 autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
               />
             </Field>
             {error ? <Alert tone="error">{error}</Alert> : null}
@@ -137,11 +139,11 @@ export default function LoginPage() {
             onSubmit={onLogin}
             className="space-y-4 rounded-2xl border border-[var(--line)] bg-[var(--panel)]/95 p-6 shadow-[0_24px_60px_-28px_rgba(51,51,51,0.28)]"
           >
-            <Field label="E-mail">
+            <Field label="Usuário">
               <input
                 className={inputClass}
-                type="email"
-                value={email}
+                type="text"
+                value={username}
                 readOnly
                 autoComplete="username"
               />
@@ -163,10 +165,10 @@ export default function LoginPage() {
             </Button>
             <button
               type="button"
-              onClick={backToEmail}
+              onClick={backToUsername}
               className="w-full text-center text-sm text-[var(--muted)] underline-offset-2 hover:underline"
             >
-              Trocar e-mail
+              Trocar usuário
             </button>
           </form>
         ) : null}
@@ -179,11 +181,11 @@ export default function LoginPage() {
             <p className="text-sm text-[var(--muted)]">
               Primeiro acesso: use o código que o Felipe te passou e escolha sua senha.
             </p>
-            <Field label="E-mail">
+            <Field label="Usuário">
               <input
                 className={inputClass}
-                type="email"
-                value={email}
+                type="text"
+                value={username}
                 readOnly
                 autoComplete="username"
               />
@@ -227,10 +229,10 @@ export default function LoginPage() {
             </Button>
             <button
               type="button"
-              onClick={backToEmail}
+              onClick={backToUsername}
               className="w-full text-center text-sm text-[var(--muted)] underline-offset-2 hover:underline"
             >
-              Trocar e-mail
+              Trocar usuário
             </button>
           </form>
         ) : null}

@@ -40,8 +40,9 @@ public class AuthService {
     }
 
     public AuthDtos.LoginResponse login(AuthDtos.LoginRequest request) {
+        String username = normalizeUsername(request.username());
         OwnerUser owner = ownerUserRepository
-                .findByEmailIgnoreCase(request.email().trim())
+                .findByUsernameIgnoreCase(username)
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Credenciais inválidas"));
         if (owner.needsPasswordSetup()) {
             throw new ApiException(
@@ -49,21 +50,21 @@ public class AuthService {
                     "Primeiro acesso: defina sua senha com o código de convite");
         }
         Authentication auth = authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(request.email().trim(), request.password()));
+                new UsernamePasswordAuthenticationToken(owner.getUsername(), request.password()));
         OwnerUserDetails user = (OwnerUserDetails) auth.getPrincipal();
         return issueToken(user);
     }
 
     /**
-     * Whether the given email still needs first-access password setup.
-     * Unknown emails return {@code false} (same as "already set") to avoid leaking accounts.
+     * Whether the given username still needs first-access password setup.
+     * Unknown usernames return {@code false} (same as "already set") to avoid leaking accounts.
      */
-    public AuthDtos.AuthStatusResponse status(String email) {
-        if (email == null || email.isBlank()) {
+    public AuthDtos.AuthStatusResponse status(String username) {
+        if (username == null || username.isBlank()) {
             return new AuthDtos.AuthStatusResponse(false);
         }
         boolean needs = ownerUserRepository
-                .findByEmailIgnoreCase(email.trim())
+                .findByUsernameIgnoreCase(normalizeUsername(username))
                 .map(OwnerUser::needsPasswordSetup)
                 .orElse(false);
         return new AuthDtos.AuthStatusResponse(needs);
@@ -71,13 +72,13 @@ public class AuthService {
 
     @Transactional
     public AuthDtos.LoginResponse setupPassword(AuthDtos.SetupPasswordRequest request) {
-        String email = request.email().trim();
+        String username = normalizeUsername(request.username());
         OwnerUser owner = ownerUserRepository
-                .findByEmailIgnoreCase(email)
+                .findByUsernameIgnoreCase(username)
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Não foi possível definir a senha"));
 
         if (!owner.needsPasswordSetup()) {
-            throw ApiException.conflict("Senha já definida. Faça login com e-mail e senha.");
+            throw ApiException.conflict("Senha já definida. Faça login com usuário e senha.");
         }
 
         String expected = appProperties.getSeed().getOwnerInviteCode();
@@ -101,6 +102,10 @@ public class AuthService {
     private AuthDtos.LoginResponse issueToken(OwnerUserDetails user) {
         String token = jwtService.generateToken(user.getId(), user.getUsername(), user.getName());
         return new AuthDtos.LoginResponse(token, user.getName(), user.getUsername());
+    }
+
+    private static String normalizeUsername(String username) {
+        return username == null ? "" : username.trim().toLowerCase();
     }
 
     private static boolean inviteCodeMatches(String expected, String provided) {

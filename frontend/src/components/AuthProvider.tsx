@@ -10,14 +10,14 @@ import {
 } from "react";
 import { api, setToken } from "@/lib/api";
 
-type User = { id: string; name: string; email: string };
+type User = { id: string; name: string; username: string };
 
 type AuthContextValue = {
   user: User | null;
   loading: boolean;
-  login: (email: string, password: string) => Promise<void>;
-  setupPassword: (email: string, inviteCode: string, password: string) => Promise<void>;
-  checkPasswordStatus: (email: string) => Promise<boolean>;
+  login: (username: string, password: string) => Promise<void>;
+  setupPassword: (username: string, inviteCode: string, password: string) => Promise<void>;
+  checkPasswordStatus: (username: string) => Promise<boolean>;
   logout: () => void;
 };
 
@@ -33,7 +33,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setLoading(false);
       return;
     }
-    api<{ id: string; name: string; email: string }>("/api/auth/me")
+    api<{ id: string; name: string; username: string }>("/api/auth/me")
       .then((me) => setUser(me))
       .catch(() => {
         setToken(null);
@@ -42,41 +42,41 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       .finally(() => setLoading(false));
   }, []);
 
-  const applySession = useCallback(async (token: string, name: string, email: string) => {
+  const applySession = useCallback(async (token: string, name: string, username: string) => {
     setToken(token);
-    setUser({ id: "", name, email });
-    const me = await api<{ id: string; name: string; email: string }>("/api/auth/me");
+    setUser({ id: "", name, username });
+    const me = await api<{ id: string; name: string; username: string }>("/api/auth/me");
     setUser(me);
   }, []);
 
   const login = useCallback(
-    async (email: string, password: string) => {
-      const res = await api<{ token: string; name: string; email: string }>(
+    async (username: string, password: string) => {
+      const res = await api<{ token: string; name: string; username: string }>(
         "/api/auth/login",
-        { method: "POST", body: JSON.stringify({ email, password }) },
+        { method: "POST", body: JSON.stringify({ username, password }) },
       );
-      await applySession(res.token, res.name, res.email);
+      await applySession(res.token, res.name, res.username);
     },
     [applySession],
   );
 
   const setupPassword = useCallback(
-    async (email: string, inviteCode: string, password: string) => {
-      const res = await api<{ token: string; name: string; email: string }>(
+    async (username: string, inviteCode: string, password: string) => {
+      const res = await api<{ token: string; name: string; username: string }>(
         "/api/auth/setup-password",
         {
           method: "POST",
-          body: JSON.stringify({ email, inviteCode, password }),
+          body: JSON.stringify({ username, inviteCode, password }),
         },
       );
-      await applySession(res.token, res.name, res.email);
+      await applySession(res.token, res.name, res.username);
     },
     [applySession],
   );
 
-  const checkPasswordStatus = useCallback(async (email: string) => {
+  const checkPasswordStatus = useCallback(async (username: string) => {
     const res = await api<{ needsPasswordSetup: boolean }>(
-      `/api/auth/status?email=${encodeURIComponent(email.trim())}`,
+      `/api/auth/status?username=${encodeURIComponent(username.trim())}`,
     );
     return res.needsPasswordSetup;
   }, []);

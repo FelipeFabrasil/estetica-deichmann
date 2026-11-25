@@ -57,21 +57,27 @@ API em `http://localhost:8080`.
 
 | Campo | Valor |
 |-------|--------|
-| E-mail da dona | `dona@esteticadeichmann.com.br` |
-| Senha | **Carol cria no primeiro acesso** (não use mais `deichmann123` como caminho normal) |
+| Usuário da dona | `carol` |
+| Senha (Carol) | **Carol cria no primeiro acesso** (não use mais `deichmann123` como caminho normal) |
 | Código de convite | `carol-primeira-senha` (env `OWNER_INVITE_CODE`) |
 | Nome | Carol (saudação na home: “Bem-vinda, Carol”) |
+| Usuário de teste | `felipe` / senha `teste123` (env `SEED_TEST_OWNER_*`) |
+| E-mail (opcional) | `dona@esteticadeichmann.com.br` — secundário; login é por usuário |
 | Profissional | Carolina Deichmann (seg–sex 09:00–18:00) |
 | Template aniversário | PT-BR com Carol / Estética Deichmann (`{nome}`) |
 
 #### Primeiro acesso da Carol (criar senha)
 
-1. Abra o app → tela de login → e-mail `dona@esteticadeichmann.com.br` → **Continuar**.
+1. Abra o app → tela de login → usuário `carol` → **Continuar**.
 2. No primeiro acesso aparece **Criar senha**: código de convite + nova senha + confirmação.
 3. Felipe passa o código (padrão de desenvolvimento): **`carol-primeira-senha`**.
-4. Depois disso o login é só e-mail + a senha que ela escolheu. A saudação continua “Bem-vinda, Carol”.
+4. Depois disso o login é só usuário + a senha que ela escolheu. A saudação continua “Bem-vinda, Carol”.
 
-Em produção, defina um código forte: `OWNER_INVITE_CODE=...` (veja `backend/.env.example`). Bancos antigos que ainda tinham a senha seed `deichmann123` são migrados automaticamente para o fluxo de criar senha na próxima subida da API.
+#### Login de teste (Felipe)
+
+Usuário `felipe` / senha `teste123` — pronto para demos (pode trocar depois).
+
+Em produção, defina um código forte: `OWNER_INVITE_CODE=...` (veja `backend/.env.example`). Bancos antigos que ainda tinham a senha seed `deichmann123` são migrados automaticamente para o fluxo de criar senha na próxima subida da API. O seed também preenche a coluna `username` em linhas antigas (encontradas pelo e-mail legado).
 
 Se `mvn spring-boot:run` falhar após o PR de primeiro acesso com erro em `must_change_password` / `owner_users` (volume Postgres já existente), puxe a correção que adiciona a coluna como **nullable** (segura para linhas existentes) e suba de novo. Alternativa rápida: `docker compose down -v && docker compose up -d` (apaga o volume local).
 
@@ -173,9 +179,9 @@ Telas: `/login`, `/agenda`, `/clientes`, `/procedimentos`, `/profissional`, `/le
 
 | Método | Rota | Descrição |
 |--------|------|-----------|
-| POST | `/api/auth/login` | Login (após senha criada) |
-| GET | `/api/auth/status?email=` | Se precisa criar senha no primeiro acesso |
-| POST | `/api/auth/setup-password` | Criar senha com e-mail + código de convite |
+| POST | `/api/auth/login` | Login com usuário + senha (após senha criada) |
+| GET | `/api/auth/status?username=` | Se precisa criar senha no primeiro acesso |
+| POST | `/api/auth/setup-password` | Criar senha com usuário + código de convite |
 | GET | `/api/clients` | Lista / busca |
 | CRUD | `/api/procedures` | Procedimentos |
 | GET/PUT | `/api/professional` | Profissional único + horários / bloqueios |

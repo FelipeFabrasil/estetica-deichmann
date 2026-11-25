@@ -11,13 +11,13 @@ import org.springframework.security.core.userdetails.UserDetails;
 public class OwnerUserDetails implements UserDetails {
 
     private final UUID id;
-    private final String email;
+    private final String username;
     private final String passwordHash;
     private final String name;
 
     public OwnerUserDetails(OwnerUser user) {
         this.id = user.getId();
-        this.email = user.getEmail();
+        this.username = user.getUsername();
         // Never null for Spring Security matching; empty hash cannot match a real password.
         this.passwordHash = user.getPasswordHash() != null ? user.getPasswordHash() : "";
         this.name = user.getName();
@@ -43,7 +43,7 @@ public class OwnerUserDetails implements UserDetails {
 
     @Override
     public String getUsername() {
-        return email;
+        return username;
     }
 
     @Override

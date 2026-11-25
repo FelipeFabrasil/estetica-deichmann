@@ -22,11 +22,11 @@ public class JwtService {
         this.key = Keys.hmacShaKeyFor(secret);
     }
 
-    public String generateToken(UUID userId, String email, String name) {
+    public String generateToken(UUID userId, String username, String name) {
         long now = System.currentTimeMillis();
         return Jwts.builder()
                 .subject(userId.toString())
-                .claim("email", email)
+                .claim("username", username)
                 .claim("name", name)
                 .issuedAt(new Date(now))
                 .expiration(new Date(now + properties.getJwt().getExpirationMs()))

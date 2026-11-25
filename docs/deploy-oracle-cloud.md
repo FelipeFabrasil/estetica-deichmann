@@ -202,16 +202,20 @@ Porta 80 pode precisar `sudo` ou `setcap`; alternativa: porta 3000 + Security Li
 
 No navegador: `http://SEU_IP_PUBLICO` (ou `:3000`).
 
-Login primeiro acesso:
+Login primeiro acesso (Carol):
 
-- E-mail: `dona@esteticadeichmann.com.br`
+- Usuário: `carol`
 - Código: `carol-primeira-senha`
+
+Login de teste (Felipe):
+
+- Usuário: `felipe` / senha: `teste123`
 
 ## 7. Depois (opcional)
 
 - Domínio + HTTPS (Caddy/Nginx + Let’s Encrypt)
 - Profile Evolution na mesma VM (WhatsApp)
-- Trocar e-mail da Carol no seed
+- Trocar usuário/senha de teste no seed (`SEED_TEST_OWNER_*`)
 - Não commitar segredos; usar `.env` só na VM
 
 ## Checklist rápido
