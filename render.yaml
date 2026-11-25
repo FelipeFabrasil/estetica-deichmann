@@ -1,0 +1,65 @@
+# Render Blueprint — Estética Deichmann
+# Docs: docs/deploy-render.md · Dashboard: https://dashboard.render.com
+# Reuses backend/Dockerfile + frontend/Dockerfile (same images as Fly).
+#
+# Free tier notes:
+# - Web services sleep after ~15 min idle (cold start on next request).
+# - Java API on free (512 MB) may OOM — bump API plan to 1c-2g if needed.
+# - Free Postgres is fine for MVP; upgrade before production data matters.
+
+databases:
+  - name: estetica-deichmann-db
+    plan: free
+    databaseName: estetica_deichmann
+    user: deichmann
+
+services:
+  # --- Spring Boot API ---
+  - type: web
+    name: estetica-deichmann-api
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /api/health
+    envVars:
+      # Render Postgres → postgres://… ; backend/docker-entrypoint.sh → JDBC + DATABASE_USER/PASSWORD
+      - key: DATABASE_URL
+        fromDatabase:
+          name: estetica-deichmann-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      # Set in Dashboard on first Blueprint sync (strong code for Carol’s first login)
+      - key: OWNER_INVITE_CODE
+        sync: false
+      # Public URL of the Next.js service (set after web exists, or leave sync:false and paste)
+      - key: CORS_ORIGINS
+        fromService:
+          name: estetica-deichmann-web
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
+      # Soften heap pressure on free 512 MB; raise plan + drop this if still OOM
+      - key: JAVA_OPTS
+        value: "-XX:MaxRAMPercentage=55.0 -Xms64m"
+
+  # --- Next.js frontend (proxies /api → API via BACKEND_URL) ---
+  - type: web
+    name: estetica-deichmann-web
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./frontend/Dockerfile
+    dockerContext: ./frontend
+    healthCheckPath: /
+    envVars:
+      # Private network host:port (e.g. estetica-deichmann-api:10000). Proxy prepends http:// if needed.
+      - key: BACKEND_URL
+        fromService:
+          name: estetica-deichmann-api
+          type: web
+          property: hostport
+      # Keep empty so the browser uses same-origin /api
+      - key: NEXT_PUBLIC_API_URL
+        value: ""
