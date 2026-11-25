@@ -6,6 +6,8 @@
 # - Web services sleep after ~15 min idle (cold start on next request).
 # - Java API on free (512 MB) may OOM — bump API plan to 1c-2g if needed.
 # - Free Postgres is fine for MVP; upgrade before production data matters.
+# - Free web services cannot RECEIVE private-network traffic → BACKEND_URL uses
+#   the API public RENDER_EXTERNAL_URL (not hostport).
 
 databases:
   - name: estetica-deichmann-db
@@ -54,12 +56,14 @@ services:
     dockerContext: ./frontend
     healthCheckPath: /
     envVars:
-      # Private network host:port (e.g. estetica-deichmann-api:10000). Proxy prepends http:// if needed.
+      # Free web services cannot RECEIVE private-network traffic, so hostport fails.
+      # Use the API's public URL (runtime; Next proxy reads BACKEND_URL each request).
+      # If you upgrade both to paid plans, you may switch to property: hostport instead.
       - key: BACKEND_URL
         fromService:
           name: estetica-deichmann-api
           type: web
-          property: hostport
+          envVarKey: RENDER_EXTERNAL_URL
       # Keep empty so the browser uses same-origin /api
       - key: NEXT_PUBLIC_API_URL
         value: ""

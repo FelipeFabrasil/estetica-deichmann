@@ -4,7 +4,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 function backendBase(): string {
-  // Local / Fly: full URL. Render Blueprint fromService hostport: "svc:10000".
+  // Full URL (Fly internal, Render RENDER_EXTERNAL_URL) or bare hostport (paid private net).
   const raw = (process.env.BACKEND_URL || "http://127.0.0.1:8080").replace(/\/$/, "");
   if (/^https?:\/\//i.test(raw)) return raw;
   return `http://${raw}`;

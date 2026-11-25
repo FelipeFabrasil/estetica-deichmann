@@ -21,7 +21,7 @@ ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
-# Overridden at runtime: Fly → http://…internal:8080 · Render → hostport (proxy adds http://)
+# Overridden at runtime: Fly → http://…internal:8080 · Render free → https://…-api.onrender.com
 ENV BACKEND_URL=http://127.0.0.1:8080
 
 RUN addgroup -S nodejs && adduser -S nextjs -G nodejs

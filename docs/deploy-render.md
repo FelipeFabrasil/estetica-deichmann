@@ -19,7 +19,22 @@ Este caminho é paralelo ao retry OCI — não mexe na VM Oracle.
 1. **Spin-down**: web services free dormem após ~15 min sem tráfego. O primeiro hit depois disso demora (cold start). A API Java costuma demorar mais que o Next.
 2. **RAM Java**: free = **512 MB**. Spring Boot + JRE pode tomar **OOM** no boot ou sob carga. Se o deploy falhar ou reiniciar em loop, no Dashboard → API → **Instance Type** → **`1c-2g` (Standard / 2 GB)** e redeploy.
 3. **Postgres free**: 1 GB disco, sem retenção longa — ok para MVP; faça backup/upgrade antes de dados reais da clínica.
-4. **Região**: Blueprint usa `oregon` (Render não tem São Paulo). API e web precisam da **mesma região** para a rede privada (`BACKEND_URL` = `hostport`).
+4. **Região**: Blueprint usa `oregon` (Render não tem São Paulo).
+5. **Rede privada no free**: free web services **não recebem** tráfego privado. Por isso o Blueprint aponta `BACKEND_URL` para a URL **pública** da API (`RENDER_EXTERNAL_URL`), não para `hostport`.
+
+---
+
+## Fix imediato (502 no `/api` — já está no ar)
+
+Se `https://…-web.onrender.com/api/health` devolve `502` / `API indisponível: fetch failed` mas a API pública responde `200`:
+
+1. Dashboard → serviço **estetica-deichmann-web** → **Environment**
+2. Edite / adicione **`BACKEND_URL`** = `https://estetica-deichmann-api.onrender.com`  
+   (sem barra no final; use o hostname real da API se for diferente)
+3. **Save Changes** → **Manual Deploy** → **Deploy latest commit** (ou “Clear build cache & deploy” se o env não aplicar)
+4. Teste de novo: `https://estetica-deichmann-web.onrender.com/api/health` → `{"status":"ok"}`
+
+Depois do merge deste fix no Blueprint, um **Blueprint sync** (ou redeploy) realinha `BACKEND_URL` via `fromService` → `RENDER_EXTERNAL_URL` e você pode deixar o valor gerenciado pelo Blueprint.
 
 ---
 
@@ -61,7 +76,7 @@ No serviço **web** → **Environment**:
 
 | Variável | Origem | Notas |
 |----------|--------|--------|
-| `BACKEND_URL` | `fromService` → `hostport` da API | Ex.: `estetica-deichmann-api:10000`. O proxy Next aceita `host:port` ou `http(s)://…`. |
+| `BACKEND_URL` | `fromService` → `RENDER_EXTERNAL_URL` da API | Ex.: `https://estetica-deichmann-api.onrender.com`. Lida em **runtime** pelo proxy Next (`src/app/api/[...path]/route.ts`). Em planos pagos (API recebe rede privada) dá para usar `hostport` (`svc:10000`); no free **não**. |
 | `NEXT_PUBLIC_API_URL` | vazio | Browser usa same-origin `/api`. |
 
 ### 4. Health e URL
@@ -82,7 +97,7 @@ Push em `main` (com auto-deploy ligado) redeploya. Ou Dashboard → serviço →
 2. **New** → **Web Service** → repo → **Docker** → Root/Dockerfile = `backend/` → health `/api/health`.
    - Env: cole `DATABASE_URL` do Postgres; `JWT_SECRET`; `OWNER_INVITE_CODE`; `CORS_ORIGINS` = URL do frontend (pode criar depois e editar).
 3. **New** → **Web Service** → Docker → `frontend/` → health `/`.
-   - Env: `BACKEND_URL` = hostname interno da API + porta (Dashboard → API → **Connect** / private address), ou `https://…-api.onrender.com` se preferir URL pública.
+   - Env: `BACKEND_URL` = `https://…-api.onrender.com` (URL pública da API). No free tier **não** use o endereço privado/`hostport`.
 4. Abra a URL do frontend.
 
 ---
@@ -93,7 +108,7 @@ Push em `main` (com auto-deploy ligado) redeploya. Ou Dashboard → serviço →
 |---------|----------------|
 | API crash / OOM | Instance type → `1c-2g`; logs JVM; `JAVA_OPTS` |
 | API unhealthy | Logs JDBC/SSL; `DATABASE_URL` presente; hit `/api/health` |
-| Frontend 502 em `/api` | `BACKEND_URL` (mesma região); API acordada (wake free tier) |
+| Frontend 502 em `/api` | `BACKEND_URL` deve ser a URL **pública** `https://…-api.onrender.com` no free; confirme no Environment do web; API acordada (wake free tier) |
 | CORS no browser | Só se `NEXT_PUBLIC_API_URL` aponta pra API pública; ajuste `CORS_ORIGINS` |
 | Cold start lento | Normal no free; upgrade ou ping periódico (fora do escopo) |
 | Convite / JWT | Só no Dashboard; nunca commit |
