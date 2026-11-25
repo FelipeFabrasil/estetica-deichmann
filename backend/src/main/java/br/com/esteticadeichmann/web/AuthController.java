@@ -23,8 +23,8 @@ public class AuthController {
     }
 
     @GetMapping("/status")
-    public AuthDtos.AuthStatusResponse status(@RequestParam String email) {
-        return authService.status(email);
+    public AuthDtos.AuthStatusResponse status(@RequestParam String username) {
+        return authService.status(username);
     }
 
     @PostMapping("/setup-password")

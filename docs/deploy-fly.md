@@ -113,7 +113,7 @@ fly deploy -a estetica-deichmann-web
 fly status -a estetica-deichmann-web
 ```
 
-Abra `https://estetica-deichmann-web.fly.dev` → login da Carol (primeiro acesso com o `OWNER_INVITE_CODE`).
+Abra `https://estetica-deichmann-web.fly.dev` → login da Carol com usuário `carol` (primeiro acesso com o `OWNER_INVITE_CODE`). Demo: `felipe` / `teste123`.
 
 ---
 

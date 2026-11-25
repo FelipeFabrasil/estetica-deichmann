@@ -17,7 +17,10 @@ public class OwnerUserDetailsService implements UserDetailsService {
 
     @Override
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
-        return repository.findByEmailIgnoreCase(username)
+        // Username first; email fallback keeps legacy JWTs (claim "email") working after migration.
+        return repository
+                .findByUsernameIgnoreCase(username)
+                .or(() -> repository.findByEmailIgnoreCase(username))
                 .map(OwnerUserDetails::new)
                 .orElseThrow(() -> new UsernameNotFoundException("Usuário não encontrado"));
     }

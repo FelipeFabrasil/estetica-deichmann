@@ -133,7 +133,7 @@ Com as três preenchidas, o cliente Java chama `POST /message/sendText/{instance
 
 ## 5. Testar lembrete e campanha
 
-Login no app: `dona@esteticadeichmann.com.br` / `deichmann123`.
+Login no app (teste): `felipe` / `teste123`. Carol: usuário `carol` + senha criada no primeiro acesso (código `carol-primeira-senha`).
 
 ### 5.1 Mensagem avulsa (smoke test Evolution)
 

@@ -77,11 +77,23 @@ public class AppProperties {
     }
 
     public static class Seed {
+        private String ownerUsername;
         private String ownerEmail;
         private String ownerPassword;
         private String ownerInviteCode;
         private String ownerName;
+        private String testOwnerUsername;
+        private String testOwnerPassword;
+        private String testOwnerName;
         private String professionalName;
+
+        public String getOwnerUsername() {
+            return ownerUsername;
+        }
+
+        public void setOwnerUsername(String ownerUsername) {
+            this.ownerUsername = ownerUsername;
+        }
 
         public String getOwnerEmail() {
             return ownerEmail;
@@ -113,6 +125,30 @@ public class AppProperties {
 
         public void setOwnerName(String ownerName) {
             this.ownerName = ownerName;
+        }
+
+        public String getTestOwnerUsername() {
+            return testOwnerUsername;
+        }
+
+        public void setTestOwnerUsername(String testOwnerUsername) {
+            this.testOwnerUsername = testOwnerUsername;
+        }
+
+        public String getTestOwnerPassword() {
+            return testOwnerPassword;
+        }
+
+        public void setTestOwnerPassword(String testOwnerPassword) {
+            this.testOwnerPassword = testOwnerPassword;
+        }
+
+        public String getTestOwnerName() {
+            return testOwnerName;
+        }
+
+        public void setTestOwnerName(String testOwnerName) {
+            this.testOwnerName = testOwnerName;
         }
 
         public String getProfessionalName() {

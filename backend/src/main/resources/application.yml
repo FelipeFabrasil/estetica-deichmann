@@ -29,11 +29,17 @@ app:
     # Comma-separated origin patterns (* wildcards ok). Includes Cloudflare quick tunnels for mobile demos.
     allowed-origins: ${CORS_ORIGINS:http://localhost:3000,http://127.0.0.1:3000,https://*.trycloudflare.com}
   seed:
+    owner-username: ${SEED_OWNER_USERNAME:carol}
+    # Optional / secondary — login uses username.
     owner-email: ${SEED_OWNER_EMAIL:dona@esteticadeichmann.com.br}
     # Legacy bootstrap only — first access uses invite code (OWNER_INVITE_CODE), not this password.
     owner-password: ${SEED_OWNER_PASSWORD:deichmann123}
     owner-invite-code: ${OWNER_INVITE_CODE:carol-primeira-senha}
     owner-name: ${SEED_OWNER_NAME:Carol}
+    # Demo / Felipe — ready password (change after first demos if desired).
+    test-owner-username: ${SEED_TEST_OWNER_USERNAME:felipe}
+    test-owner-password: ${SEED_TEST_OWNER_PASSWORD:teste123}
+    test-owner-name: ${SEED_TEST_OWNER_NAME:Felipe}
     professional-name: ${SEED_PROFESSIONAL_NAME:Carolina Deichmann}
   evolution:
     base-url: ${EVOLUTION_API_URL:}

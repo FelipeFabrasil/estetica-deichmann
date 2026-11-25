@@ -71,7 +71,8 @@ public class DataSeeder implements ApplicationRunner {
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
-        seedOwner();
+        seedCarolOwner();
+        seedTestOwner();
         seedProfessional();
         seedBirthdayTemplate();
         PackageTemplate weekly8 = seedPackageTemplates();
@@ -89,14 +90,32 @@ public class DataSeeder implements ApplicationRunner {
         log.info("Template de aniversário WhatsApp criado");
     }
 
-    private void seedOwner() {
-        String email = properties.getSeed().getOwnerEmail();
+    /**
+     * Carol — login by username; first access still uses OWNER_INVITE_CODE.
+     * Existing rows (pre-username) are found by legacy email and get username filled in.
+     */
+    private void seedCarolOwner() {
+        String username = normalizeLogin(properties.getSeed().getOwnerUsername());
+        String email = blankToNull(properties.getSeed().getOwnerEmail());
         String desiredName = properties.getSeed().getOwnerName();
         String seedPassword = properties.getSeed().getOwnerPassword();
-        var existing = ownerUserRepository.findByEmailIgnoreCase(email);
+
+        var existing = ownerUserRepository
+                .findByUsernameIgnoreCase(username)
+                .or(() -> email != null ? ownerUserRepository.findByEmailIgnoreCase(email) : java.util.Optional.empty());
+
         if (existing.isPresent()) {
             OwnerUser owner = existing.get();
             boolean changed = false;
+            if (owner.getUsername() == null || !username.equalsIgnoreCase(owner.getUsername())) {
+                owner.setUsername(username);
+                changed = true;
+                log.info("Username da dona seed definido: {}", username);
+            }
+            if (email != null && (owner.getEmail() == null || !email.equalsIgnoreCase(owner.getEmail()))) {
+                owner.setEmail(email);
+                changed = true;
+            }
             if (desiredName != null && !desiredName.equals(owner.getName())) {
                 owner.setName(desiredName);
                 changed = true;
@@ -112,14 +131,16 @@ public class DataSeeder implements ApplicationRunner {
                 changed = true;
                 log.info(
                         "Senha seed removida; {} deve criar senha com o código de convite (OWNER_INVITE_CODE)",
-                        email);
+                        username);
             }
             if (changed) {
                 ownerUserRepository.save(owner);
             }
             return;
         }
+
         OwnerUser owner = new OwnerUser();
+        owner.setUsername(username);
         owner.setEmail(email);
         owner.setName(desiredName);
         owner.setPasswordHash(null);
@@ -127,8 +148,66 @@ public class DataSeeder implements ApplicationRunner {
         ownerUserRepository.save(owner);
         log.info(
                 "Usuário dona seed criado sem senha (primeiro acesso com convite): {} ({})",
-                email,
+                username,
                 desiredName);
+    }
+
+    /** Felipe / demo — ready password for local demos (does not overwrite a custom password). */
+    private void seedTestOwner() {
+        String username = normalizeLogin(properties.getSeed().getTestOwnerUsername());
+        if (username == null || username.isBlank()) {
+            return;
+        }
+        String desiredName = properties.getSeed().getTestOwnerName();
+        String password = properties.getSeed().getTestOwnerPassword();
+        if (password == null || password.isBlank()) {
+            log.warn("SEED_TEST_OWNER_PASSWORD vazio — usuário de teste {} não criado", username);
+            return;
+        }
+
+        var existing = ownerUserRepository.findByUsernameIgnoreCase(username);
+        if (existing.isPresent()) {
+            OwnerUser owner = existing.get();
+            boolean changed = false;
+            if (desiredName != null && !desiredName.equals(owner.getName())) {
+                owner.setName(desiredName);
+                changed = true;
+            }
+            // Only set password if missing (first-access leftover) — never overwrite a real password.
+            if (owner.needsPasswordSetup()) {
+                owner.setPasswordHash(passwordEncoder.encode(password));
+                owner.setMustChangePassword(false);
+                changed = true;
+                log.info("Senha do usuário de teste {} definida (estava pendente)", username);
+            }
+            if (changed) {
+                ownerUserRepository.save(owner);
+            }
+            return;
+        }
+
+        OwnerUser owner = new OwnerUser();
+        owner.setUsername(username);
+        owner.setEmail(null);
+        owner.setName(desiredName != null ? desiredName : "Felipe");
+        owner.setPasswordHash(passwordEncoder.encode(password));
+        owner.setMustChangePassword(false);
+        ownerUserRepository.save(owner);
+        log.info("Usuário de teste seed criado: {} ({})", username, owner.getName());
+    }
+
+    private static String normalizeLogin(String value) {
+        if (value == null || value.isBlank()) {
+            return value;
+        }
+        return value.trim().toLowerCase();
+    }
+
+    private static String blankToNull(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return value.trim();
     }
 
     private PackageTemplate seedPackageTemplates() {

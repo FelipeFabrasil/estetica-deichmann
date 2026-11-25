@@ -12,7 +12,15 @@ public class OwnerUser {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @Column(nullable = false, unique = true)
+    /**
+     * Login identifier. Nullable for Hibernate {@code ddl-auto: update} on existing
+     * Postgres volumes that already have rows — seeder fills it on startup.
+     */
+    @Column(unique = true)
+    private String username;
+
+    /** Optional / secondary contact; login uses {@link #username}. */
+    @Column(unique = true)
     private String email;
 
     /** Null until Carol defines her password via invite code (first access). */
@@ -40,6 +48,14 @@ public class OwnerUser {
 
     public void setId(UUID id) {
         this.id = id;
+    }
+
+    public String getUsername() {
+        return username;
+    }
+
+    public void setUsername(String username) {
+        this.username = username;
     }
 
     public String getEmail() {
