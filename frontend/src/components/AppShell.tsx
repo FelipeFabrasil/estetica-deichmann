@@ -48,7 +48,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               className="h-10 w-10 shrink-0 rounded-full object-cover shadow-[0_8px_18px_-12px_rgba(51,51,51,0.45)]"
               priority
             />
-            <span className="font-brand truncate text-xl text-[var(--ink)] md:text-2xl">
+            <span className="font-brand min-w-0 truncate py-0.5 text-xl leading-snug text-[var(--ink)] md:text-2xl">
               Carolina Deichmann
             </span>
           </Link>

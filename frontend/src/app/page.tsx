@@ -48,7 +48,7 @@ export default function HomePage() {
           className="mt-1 hidden h-16 w-16 rounded-full object-cover shadow-[0_10px_24px_-14px_rgba(51,51,51,0.35)] sm:block"
         />
         <div>
-          <p className="font-brand text-4xl leading-none text-[var(--ink)] md:text-5xl">
+          <p className="font-brand pt-1 text-3xl leading-snug text-[var(--ink)] md:text-4xl">
             Bem-vinda, {welcomeName}
           </p>
           <p className="mt-3 text-base text-[var(--muted)]">

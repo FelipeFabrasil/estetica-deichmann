@@ -72,7 +72,7 @@ export function BrandWordmark({
   compact?: boolean;
 }) {
   const inner = (
-    <span className={`block leading-none ${className}`}>
+    <span className={`block leading-snug ${className}`}>
       <span className={`font-brand text-[var(--ink)] ${compact ? "text-2xl" : "text-3xl"}`}>
         Carolina Deichmann
       </span>
