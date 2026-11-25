@@ -3,6 +3,8 @@
 @tailwind utilities;
 
 :root {
+  /* Always light — ignore OS prefers-color-scheme for UA form controls */
+  color-scheme: light;
   /* Carolina Deichmann · nude circle + charcoal + dusty mauve */
   --bg: #f7e9de;
   --panel: #fffbf7;
@@ -22,12 +24,17 @@
   --mauve-mist: #ede0e6;
 }
 
+html {
+  color-scheme: light;
+}
+
 html,
 body {
   min-height: 100%;
 }
 
 body {
+  color-scheme: light;
   color: var(--ink);
   background:
     radial-gradient(ellipse 85% 55% at 8% -5%, rgba(232, 201, 196, 0.55), transparent 55%),
