@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-# Fly Postgres / Managed Postgres attach sets DATABASE_URL as postgres://user:pass@host:port/db
+# Fly / Render Postgres set DATABASE_URL as postgres://user:pass@host:port/db
 # Spring JDBC needs jdbc:postgresql://host:port/db (+ user/password).
 if [ -n "${DATABASE_URL:-}" ]; then
   case "$DATABASE_URL" in
@@ -28,7 +28,7 @@ if [ -n "${DATABASE_URL:-}" ]; then
   esac
 fi
 
-# Fly sets PORT; Spring reads server.port
+# Fly / Render set PORT; Spring reads server.port
 export SERVER_PORT="${PORT:-${SERVER_PORT:-8080}}"
 
 exec java ${JAVA_OPTS:--XX:MaxRAMPercentage=75.0} -jar /app/app.jar

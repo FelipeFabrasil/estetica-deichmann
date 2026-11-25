@@ -156,6 +156,14 @@ fly secrets set BACKEND_URL="http://estetica-deichmann-api.internal:8080" \
 
 Passo a passo completo (`fly auth`, `fly launch`, Postgres, deploy, health): **[docs/deploy-fly.md](./docs/deploy-fly.md)**.
 
+## Deploy no Render.com
+
+Alternativa ao Fly / OCI: Blueprint na raiz (`render.yaml`) — Postgres free + API Docker + frontend Docker (proxy `/api` via `BACKEND_URL`).
+
+Passo a passo (GitHub → Blueprint → secrets → URL): **[docs/deploy-render.md](./docs/deploy-render.md)**.
+
+Free tier dorme após idle; Java pode OOM em 512 MB — use plano `1c-2g` na API se precisar.
+
 ## Escopo MVP
 
 - Login exclusivo da dona (JWT); primeiro acesso com código de convite para criar senha
