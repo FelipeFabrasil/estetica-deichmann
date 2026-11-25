@@ -171,6 +171,9 @@ function Test-PermanentError {
         'invalid parameter',
         'missingparameter',
         'cannot parse',
+        'must be in json format',
+        'must be in json',
+        'not in json format',
         'no such file',
         'does not exist',
         '404',
@@ -182,6 +185,7 @@ function Test-PermanentError {
         'tenancy',
         'user ocid',
         'shapeconfig',
+        'shape_config',
         'is not supported',
         'not supported for shape',
         'invalid image',
@@ -230,6 +234,18 @@ function Resolve-AvailabilityDomain {
     }
 }
 
+function New-ShapeConfigJson {
+    param(
+        [object]$Ocpus,
+        [object]$MemoryInGBs
+    )
+    # Manual JSON (ASCII). Avoid ConvertTo-Json + inline CLI argv on WinPS 5.1,
+    # which mangles quotes so OCI reports "must be in JSON format".
+    $o = [int][math]::Round([double]$Ocpus)
+    $m = [int][math]::Round([double]$MemoryInGBs)
+    return ('{{"ocpus":{0},"memoryInGBs":{1}}}' -f $o, $m)
+}
+
 function Invoke-InstanceLaunch {
     param(
         [string]$LaunchShape,
@@ -255,16 +271,31 @@ function Invoke-InstanceLaunch {
         '--max-wait-seconds', '1200'
     )
 
+    $shapeConfigFile = $null
     if ($LaunchShape -like '*.Flex' -and $null -ne $ShapeOcpus -and $null -ne $ShapeMemory) {
-        $shapeConfig = (@{ ocpus = $ShapeOcpus; memoryInGBs = $ShapeMemory } | ConvertTo-Json -Compress)
-        $ociArgs += @('--shape-config', $shapeConfig)
+        $shapeJson = New-ShapeConfigJson -Ocpus $ShapeOcpus -MemoryInGBs $ShapeMemory
+        $tempRoot = [System.IO.Path]::GetTempPath()
+        $shapeConfigFile = Join-Path $tempRoot ('oci-shape-config-{0}.json' -f ([guid]::NewGuid().ToString('N')))
+        # UTF-8 without BOM; OCI reads file:// complex types reliably on Windows.
+        $utf8NoBom = New-Object System.Text.UTF8Encoding $false
+        [System.IO.File]::WriteAllText($shapeConfigFile, $shapeJson, $utf8NoBom)
+        $shapeFileUri = 'file://' + ($shapeConfigFile -replace '\\', '/')
+        Write-Log ("shape-config JSON={0} via {1}" -f $shapeJson, $shapeFileUri)
+        $ociArgs += @('--shape-config', $shapeFileUri)
     }
 
     Write-Log ("Launching shape={0} displayName={1} region={2} ad={3}" -f $LaunchShape, $DisplayName, $Region, $Ad)
-    $output = & oci @ociArgs 2>&1
-    $code = $LASTEXITCODE
-    $text = ($output | Out-String)
-    return @{ ExitCode = $code; Text = $text }
+    try {
+        $output = & oci @ociArgs 2>&1
+        $code = $LASTEXITCODE
+        $text = ($output | Out-String)
+        return @{ ExitCode = $code; Text = $text }
+    }
+    finally {
+        if ($shapeConfigFile -and (Test-Path -LiteralPath $shapeConfigFile)) {
+            Remove-Item -LiteralPath $shapeConfigFile -Force -ErrorAction SilentlyContinue
+        }
+    }
 }
 
 # ---- validate ----
