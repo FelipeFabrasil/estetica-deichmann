@@ -1,17 +1,25 @@
-<#
+﻿<#
 .SYNOPSIS
   Retries OCI Always Free instance creation until capacity is available.
 
 .DESCRIPTION
-  Calls `oci compute instance launch` every 60 seconds while São Paulo
+  Calls oci compute instance launch every 60 seconds while Sao Paulo
   (sa-saopaulo-1) returns Out of capacity / Too many requests / related 429/500.
   Stops with exit 0 on success. Exits non-zero on auth/config/permanent errors.
 
   Prefer Ampere A1.Flex (1 OCPU / 6 GB). Pass -FallbackToE2Micro to try
   VM.Standard.E2.1.Micro after A1 failures that look like capacity/shape limits.
 
+  Compatible with Windows PowerShell 5.1 and PowerShell 7+.
+
+  Tenancy OCID (often usable as root compartment): after "oci setup config",
+  read tenancy= from ~/.oci/config, e.g.:
+    Select-String -Path "$env:USERPROFILE\.oci\config" -Pattern '^tenancy\s*='
+  Or: oci iam compartment get --compartment-id <tenancy-ocid> --query data.id --raw-output
+
 .PARAMETER CompartmentId
   Compartment OCID (required). Env: OCI_COMPARTMENT_ID
+  Tip: root tenancy OCID from ~/.oci/config (tenancy=) works as compartment.
 
 .PARAMETER SubnetId
   Subnet OCID with public IP allowed (required). Env: OCI_SUBNET_ID
@@ -85,16 +93,19 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Continue'
 
 function Write-Log {
-    param([string]$Message, [string]$Level = 'INFO')
+    param(
+        [string]$Message,
+        [string]$Level = 'INFO'
+    )
     $ts = Get-Date -Format 'yyyy-MM-dd HH:mm:ss'
-    Write-Host "[$ts] [$Level] $Message"
+    Write-Host ("[{0}] [{1}] {2}" -f $ts, $Level, $Message)
 }
 
 function Test-OciCli {
     $cmd = Get-Command oci -ErrorAction SilentlyContinue
     if (-not $cmd) {
         Write-Log "OCI CLI not found on PATH. Install: https://docs.oracle.com/en-us/iaas/Content/API/SDKDocs/cliinstall.htm" 'ERROR'
-        Write-Log "Windows (PowerShell as Admin): winget install Oracle.OCI.CLI  — or pip install oci-cli" 'ERROR'
+        Write-Log "Windows (PowerShell as Admin): winget install Oracle.OCI.CLI  - or pip install oci-cli" 'ERROR'
         Write-Log "Then run: oci setup config" 'ERROR'
         exit 2
     }
@@ -102,14 +113,21 @@ function Test-OciCli {
 
 function Get-ShortError {
     param([string]$Text)
-    if ([string]::IsNullOrWhiteSpace($Text)) { return '(no error output)' }
+    if ([string]::IsNullOrWhiteSpace($Text)) {
+        return '(no error output)'
+    }
     $one = ($Text -replace '\s+', ' ').Trim()
-    if ($one.Length -gt 240) { return $one.Substring(0, 240) + '...' }
+    if ($one.Length -gt 240) {
+        return $one.Substring(0, 240) + '...'
+    }
     return $one
 }
 
 function Test-RetryableError {
-    param([string]$Text, [int]$ExitCode)
+    param(
+        [string]$Text,
+        [int]$ExitCode
+    )
     $t = $Text.ToLowerInvariant()
     $patterns = @(
         'out of capacity',
@@ -130,10 +148,14 @@ function Test-RetryableError {
         'capacity'
     )
     foreach ($p in $patterns) {
-        if ($t -like "*$p*") { return $true }
+        if ($t -like ("*{0}*" -f $p)) {
+            return $true
+        }
     }
     # Some CLI wrappers only put a code on stderr with empty body
-    if ($ExitCode -eq 429 -or $ExitCode -eq 500) { return $true }
+    if ($ExitCode -eq 429 -or $ExitCode -eq 500) {
+        return $true
+    }
     return $false
 }
 
@@ -166,9 +188,11 @@ function Test-PermanentError {
         'incompatible shape'
     )
     foreach ($p in $patterns) {
-        if ($t -like "*$p*") {
-            # Capacity messages sometimes include "InternalError" + capacity — prefer retry
-            if (Test-RetryableError -Text $Text -ExitCode 0) { return $false }
+        if ($t -like ("*{0}*" -f $p)) {
+            # Capacity messages sometimes include InternalError + capacity - prefer retry
+            if (Test-RetryableError -Text $Text -ExitCode 0) {
+                return $false
+            }
             return $true
         }
     }
@@ -176,25 +200,32 @@ function Test-PermanentError {
 }
 
 function Resolve-AvailabilityDomain {
-    param([string]$CompId, [string]$Reg)
-    if ($AvailabilityDomain) { return $AvailabilityDomain }
-    Write-Log "Resolving availability domain for compartment in $Reg..."
+    param(
+        [string]$CompId,
+        [string]$Reg
+    )
+    if ($AvailabilityDomain) {
+        return $AvailabilityDomain
+    }
+    Write-Log ("Resolving availability domain for compartment in {0}..." -f $Reg)
     $raw = & oci iam availability-domain list --compartment-id $CompId --region $Reg --all --output json 2>&1
     $code = $LASTEXITCODE
     $text = ($raw | Out-String)
     if ($code -ne 0) {
-        Write-Log "Failed to list ADs: $(Get-ShortError $text)" 'ERROR'
+        Write-Log ("Failed to list ADs: {0}" -f (Get-ShortError $text)) 'ERROR'
         exit 3
     }
     try {
         $json = $text | ConvertFrom-Json
         $name = $json.data[0].name
-        if (-not $name) { throw 'empty AD list' }
-        Write-Log "Using availability domain: $name"
+        if (-not $name) {
+            throw 'empty AD list'
+        }
+        Write-Log ("Using availability domain: {0}" -f $name)
         return $name
     }
     catch {
-        Write-Log "Could not parse AD list. Set -AvailabilityDomain or OCI_AVAILABILITY_DOMAIN. $(Get-ShortError $text)" 'ERROR'
+        Write-Log ("Could not parse AD list. Set -AvailabilityDomain or OCI_AVAILABILITY_DOMAIN. {0}" -f (Get-ShortError $text)) 'ERROR'
         exit 3
     }
 }
@@ -203,11 +234,12 @@ function Invoke-InstanceLaunch {
     param(
         [string]$LaunchShape,
         [string]$Ad,
-        [nullable[double]]$ShapeOcpus,
-        [nullable[double]]$ShapeMemory
+        [object]$ShapeOcpus,
+        [object]$ShapeMemory
     )
 
-    $args = @(
+    # Do not use $args (automatic variable). Build CLI argv explicitly.
+    $ociArgs = @(
         'compute', 'instance', 'launch',
         '--compartment-id', $CompartmentId,
         '--availability-domain', $Ad,
@@ -224,12 +256,12 @@ function Invoke-InstanceLaunch {
     )
 
     if ($LaunchShape -like '*.Flex' -and $null -ne $ShapeOcpus -and $null -ne $ShapeMemory) {
-        $shapeConfig = @{ ocpus = $ShapeOcpus; memoryInGBs = $ShapeMemory } | ConvertTo-Json -Compress
-        $args += @('--shape-config', $shapeConfig)
+        $shapeConfig = (@{ ocpus = $ShapeOcpus; memoryInGBs = $ShapeMemory } | ConvertTo-Json -Compress)
+        $ociArgs += @('--shape-config', $shapeConfig)
     }
 
-    Write-Log "Launching shape=$LaunchShape displayName=$DisplayName region=$Region ad=$Ad"
-    $output = & oci @args 2>&1
+    Write-Log ("Launching shape={0} displayName={1} region={2} ad={3}" -f $LaunchShape, $DisplayName, $Region, $Ad)
+    $output = & oci @ociArgs 2>&1
     $code = $LASTEXITCODE
     $text = ($output | Out-String)
     return @{ ExitCode = $code; Text = $text }
@@ -245,30 +277,34 @@ if ([string]::IsNullOrWhiteSpace($ImageId)) { $missing += 'ImageId / OCI_IMAGE_I
 if ([string]::IsNullOrWhiteSpace($SshPublicKeyFile)) { $missing += 'SshPublicKeyFile / OCI_SSH_PUBLIC_KEY_FILE' }
 
 if ($missing.Count -gt 0) {
-    Write-Log "Missing required values: $($missing -join ', ')" 'ERROR'
+    Write-Log ("Missing required values: {0}" -f ($missing -join ', ')) 'ERROR'
+    Write-Log "Tip: compartment can be tenancy OCID from ~/.oci/config (tenancy=). See docs/deploy-oracle-cloud.md." 'ERROR'
     Write-Log "See docs/deploy-oracle-cloud.md (section OCI CLI retry)." 'ERROR'
     exit 2
 }
 
 if (-not (Test-Path -LiteralPath $SshPublicKeyFile)) {
-    Write-Log "SSH public key file not found: $SshPublicKeyFile" 'ERROR'
+    Write-Log ("SSH public key file not found: {0}" -f $SshPublicKeyFile) 'ERROR'
     exit 2
 }
 
 $ad = Resolve-AvailabilityDomain -CompId $CompartmentId -Reg $Region
 
-Write-Log "Starting capacity retry (interval=${RetrySeconds}s, shape=$Shape, fallbackE2=$FallbackToE2Micro, maxAttempts=$(if ($MaxAttempts -eq 0) { 'unlimited' } else { $MaxAttempts }))"
+$maxLabel = if ($MaxAttempts -eq 0) { 'unlimited' } else { "$MaxAttempts" }
+Write-Log ("Starting capacity retry (interval={0}s, shape={1}, fallbackE2={2}, maxAttempts={3})" -f $RetrySeconds, $Shape, $FallbackToE2Micro, $maxLabel)
 Write-Log "Leave this window open overnight if needed. Ctrl+C to stop."
 
 $attempt = 0
 while ($true) {
     $attempt++
     if ($MaxAttempts -gt 0 -and $attempt -gt $MaxAttempts) {
-        Write-Log "Reached MaxAttempts=$MaxAttempts without success." 'ERROR'
+        Write-Log ("Reached MaxAttempts={0} without success." -f $MaxAttempts) 'ERROR'
         exit 1
     }
 
-    $shapesToTry = @(@{ Shape = $Shape; Ocpus = $Ocpus; Memory = $MemoryInGBs })
+    $shapesToTry = @(
+        @{ Shape = $Shape; Ocpus = $Ocpus; Memory = $MemoryInGBs }
+    )
     if ($FallbackToE2Micro -and $Shape -ne 'VM.Standard.E2.1.Micro') {
         $shapesToTry += @{ Shape = 'VM.Standard.E2.1.Micro'; Ocpus = $null; Memory = $null }
     }
@@ -277,23 +313,26 @@ while ($true) {
     foreach ($s in $shapesToTry) {
         $result = Invoke-InstanceLaunch -LaunchShape $s.Shape -Ad $ad -ShapeOcpus $s.Ocpus -ShapeMemory $s.Memory
         if ($result.ExitCode -eq 0) {
-            Write-Log "SUCCESS — instance launched (shape=$($s.Shape))." 'OK'
-            # Prefer printing public IP if present in JSON
+            Write-Log ("SUCCESS - instance launched (shape={0})." -f $s.Shape) 'OK'
             try {
                 $json = $result.Text | ConvertFrom-Json
                 $id = $json.data.id
-                if ($id) { Write-Log "Instance OCID: $id" 'OK' }
+                if ($id) {
+                    Write-Log ("Instance OCID: {0}" -f $id) 'OK'
+                }
             }
-            catch { }
+            catch {
+                # ignore JSON parse for success path; OCI already returned 0
+            }
             Write-Host $result.Text
             exit 0
         }
 
         $short = Get-ShortError $result.Text
-        Write-Log "Attempt $attempt shape=$($s.Shape) failed (exit=$($result.ExitCode)): $short" 'WARN'
+        Write-Log ("Attempt {0} shape={1} failed (exit={2}): {3}" -f $attempt, $s.Shape, $result.ExitCode, $short) 'WARN'
 
         if (Test-PermanentError -Text $result.Text) {
-            Write-Log "Permanent / config error — not retrying. Fix params or OCI CLI config and re-run." 'ERROR'
+            Write-Log "Permanent / config error - not retrying. Fix params or OCI CLI config and re-run." 'ERROR'
             Write-Host $result.Text
             exit 4
         }
@@ -304,7 +343,7 @@ while ($true) {
         }
 
         # Unknown failure: treat as permanent to avoid burning the night on bad args
-        Write-Log "Unrecognized error — treating as permanent (exit non-zero). Re-run with fixed params if this was capacity-related." 'ERROR'
+        Write-Log "Unrecognized error - treating as permanent (exit non-zero). Re-run with fixed params if this was capacity-related." 'ERROR'
         Write-Host $result.Text
         exit 5
     }
@@ -314,6 +353,6 @@ while ($true) {
         exit 5
     }
 
-    Write-Log "Capacity/rate-limit — sleeping ${RetrySeconds}s before attempt $($attempt + 1)..."
+    Write-Log ("Capacity/rate-limit - sleeping {0}s before attempt {1}..." -f $RetrySeconds, ($attempt + 1))
     Start-Sleep -Seconds $RetrySeconds
 }

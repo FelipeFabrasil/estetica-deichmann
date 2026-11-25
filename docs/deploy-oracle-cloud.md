@@ -40,10 +40,19 @@ Guarde o caminho do arquivo de chave API que o setup pedir. Detalhes oficiais: [
 
 | Valor | Onde achar |
 |-------|------------|
-| **Compartment OCID** | Identity → Compartments → copie o OCID (root ou o compartimento da clínica) |
+| **Compartment OCID** | Identity → Compartments → copie o OCID **ou** use o **tenancy** do `~/.oci/config` (root) |
 | **Subnet OCID** | Networking → Virtual Cloud Networks → sua VCN → Subnets → subnet pública |
 | **SSH public key path** | Ex.: `C:\Users\Felipe\.ssh\id_rsa.pub` (a **pública**, `.pub`) |
 | **Image OCID** | Ubuntu arm64 (A1) ou x86 (E2) em sa-saopaulo-1 — veja comando abaixo |
+
+Tenancy OCID (compartimento root) depois do `oci setup config`:
+
+```powershell
+# Lê tenancy= do config local (não chama a API)
+Select-String -Path "$env:USERPROFILE\.oci\config" -Pattern '^tenancy\s*='
+# Exemplo de linha: tenancy=ocid1.tenancy.oc1..aaaa...
+# Use esse valor como OCI_COMPARTMENT_ID se for criar no root.
+```
 
 Listar imagem Ubuntu compatível com A1.Flex:
 
