@@ -67,11 +67,14 @@ body {
   z-index: 1;
 }
 
-/* Script for brand name only */
+/* Script for brand name only — room for Great Vibes flourishes */
 .font-brand {
   font-family: "Great Vibes", "Segoe Script", cursive;
   font-weight: 400;
   letter-spacing: 0.01em;
+  line-height: 1.35;
+  padding-block: 0.12em;
+  overflow: visible;
 }
 
 /* Page titles — clean sans with presence */
