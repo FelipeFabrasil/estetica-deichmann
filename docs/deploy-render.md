@@ -116,3 +116,5 @@ Push em `main` (com auto-deploy ligado) redeploya. Ou Dashboard → serviço →
 WhatsApp / Evolution: igual ao Fly — opcional depois (`EVOLUTION_*` na API). Sem elas a API fica em modo stub.
 
 Deploy Fly / OCI: ver `docs/deploy-fly.md` e `docs/deploy-oracle-cloud.md` (caminhos separados).
+
+**Migração para Hostinger VPS** (quando o Postgres free expirar ou quiser Evolution 24/7): ver `docs/deploy-hostinger.md`.
