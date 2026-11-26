@@ -195,11 +195,14 @@ public class ReminderService {
 
     /**
      * Reminder fires at {@code sendTime} on {@code appointmentDate - daysBefore}.
-     * Returns null when the computed instant would be after (or at) the appointment start.
+     * Same day ({@code daysBefore}=0) is supported — e.g. 09:00 for a 16:00 appointment.
+     * Returns null only when the send clock time is not strictly before the appointment start
+     * (e.g. same-day 17:00 reminder for a 16:00 session).
      */
     static LocalDateTime computeScheduledFor(LocalDateTime appointmentStart, ReminderSettings settings) {
         LocalDate sendDate = appointmentStart.toLocalDate().minusDays(settings.getDaysBefore());
         LocalDateTime scheduledFor = LocalDateTime.of(sendDate, settings.getSendTime());
+        // Same-day morning sends are valid whenever sendTime < appointment start.
         if (!scheduledFor.isBefore(appointmentStart)) {
             return null;
         }
