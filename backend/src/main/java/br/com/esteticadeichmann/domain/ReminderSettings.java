@@ -7,7 +7,8 @@ import java.util.UUID;
 
 /**
  * Singleton clinic policy for appointment WhatsApp reminders.
- * {@code daysBefore}=1 and {@code sendTime}=09:00 means “day before at 09:00”.
+ * {@code daysBefore}=0 and {@code sendTime}=09:00 means “same day at 09:00”
+ * (e.g. morning reminder for a 16:00 appointment). {@code daysBefore}=1 is the day before.
  */
 @Entity
 @Table(name = "reminder_settings")
