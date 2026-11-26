@@ -7,6 +7,7 @@ import br.com.esteticadeichmann.domain.MessageTemplate;
 import br.com.esteticadeichmann.domain.OwnerUser;
 import br.com.esteticadeichmann.domain.PackageTemplate;
 import br.com.esteticadeichmann.domain.Professional;
+import br.com.esteticadeichmann.domain.ReminderSettings;
 import br.com.esteticadeichmann.domain.WorkHours;
 import br.com.esteticadeichmann.repository.ClientPackageRepository;
 import br.com.esteticadeichmann.repository.ClientRepository;
@@ -14,6 +15,7 @@ import br.com.esteticadeichmann.repository.MessageTemplateRepository;
 import br.com.esteticadeichmann.repository.OwnerUserRepository;
 import br.com.esteticadeichmann.repository.PackageTemplateRepository;
 import br.com.esteticadeichmann.repository.ProfessionalRepository;
+import br.com.esteticadeichmann.repository.ReminderSettingsRepository;
 import br.com.esteticadeichmann.web.dto.MessageDtos;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -40,6 +42,7 @@ public class DataSeeder implements ApplicationRunner {
     private final OwnerUserRepository ownerUserRepository;
     private final ProfessionalRepository professionalRepository;
     private final MessageTemplateRepository messageTemplateRepository;
+    private final ReminderSettingsRepository reminderSettingsRepository;
     private final PackageTemplateRepository packageTemplateRepository;
     private final ClientRepository clientRepository;
     private final ClientPackageRepository clientPackageRepository;
@@ -51,6 +54,7 @@ public class DataSeeder implements ApplicationRunner {
             OwnerUserRepository ownerUserRepository,
             ProfessionalRepository professionalRepository,
             MessageTemplateRepository messageTemplateRepository,
+            ReminderSettingsRepository reminderSettingsRepository,
             PackageTemplateRepository packageTemplateRepository,
             ClientRepository clientRepository,
             ClientPackageRepository clientPackageRepository,
@@ -60,6 +64,7 @@ public class DataSeeder implements ApplicationRunner {
         this.ownerUserRepository = ownerUserRepository;
         this.professionalRepository = professionalRepository;
         this.messageTemplateRepository = messageTemplateRepository;
+        this.reminderSettingsRepository = reminderSettingsRepository;
         this.packageTemplateRepository = packageTemplateRepository;
         this.clientRepository = clientRepository;
         this.clientPackageRepository = clientPackageRepository;
@@ -75,6 +80,7 @@ public class DataSeeder implements ApplicationRunner {
         seedTestOwner();
         seedProfessional();
         seedBirthdayTemplate();
+        seedReminderSettings();
         PackageTemplate weekly8 = seedPackageTemplates();
         seedDemoClientPackages(weekly8);
     }
@@ -88,6 +94,20 @@ public class DataSeeder implements ApplicationRunner {
         template.setBody(MessageDtos.DEFAULT_BIRTHDAY_BODY);
         messageTemplateRepository.save(template);
         log.info("Template de aniversário WhatsApp criado");
+    }
+
+    private void seedReminderSettings() {
+        if (reminderSettingsRepository.findSingleton().isPresent()) {
+            return;
+        }
+        ReminderSettings settings = new ReminderSettings();
+        settings.setDaysBefore(ReminderSettings.DEFAULT_DAYS_BEFORE);
+        settings.setSendTime(ReminderSettings.DEFAULT_SEND_TIME);
+        reminderSettingsRepository.save(settings);
+        log.info(
+                "Política de lembrete WhatsApp criada: {} dia(s) antes às {}",
+                ReminderSettings.DEFAULT_DAYS_BEFORE,
+                ReminderSettings.DEFAULT_SEND_TIME);
     }
 
     /**

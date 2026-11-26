@@ -102,5 +102,16 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID> 
             @Param("now") LocalDateTime now,
             @Param("excluded") List<AppointmentStatus> excluded);
 
+    @Query("""
+            SELECT a FROM Appointment a
+            WHERE a.startAt > :now
+              AND a.status NOT IN :excluded
+              AND a.reminderStatus IN :statuses
+            """)
+    List<Appointment> findForReminderReschedule(
+            @Param("now") LocalDateTime now,
+            @Param("excluded") List<AppointmentStatus> excluded,
+            @Param("statuses") List<ReminderStatus> statuses);
+
     long countByProcedureId(UUID procedureId);
 }

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
-import type { BirthdaySend, MessageTemplate, ReminderItem } from "@/lib/types";
+import type { BirthdaySend, MessageTemplate, ReminderItem, ReminderSettings } from "@/lib/types";
 import { addDays, formatDateShort, formatTime, parseLocal, toInputDate } from "@/lib/format";
 import {
   Alert,
@@ -20,6 +20,22 @@ import {
 
 type Tab = "agendamentos" | "aniversarios";
 
+const DAY_OPTIONS: { value: number; label: string }[] = [
+  { value: 0, label: "No mesmo dia" },
+  { value: 1, label: "1 dia antes" },
+  { value: 2, label: "2 dias antes" },
+  { value: 3, label: "3 dias antes" },
+  { value: 4, label: "4 dias antes" },
+  { value: 5, label: "5 dias antes" },
+  { value: 6, label: "6 dias antes" },
+  { value: 7, label: "7 dias antes" },
+];
+
+function formatSendTime(value: string | undefined | null): string {
+  if (!value) return "09:00";
+  return value.slice(0, 5);
+}
+
 export default function LembretesPage() {
   const search = useSearchParams();
   const initialTab = (search.get("tab") === "aniversarios" ? "aniversarios" : "agendamentos") as Tab;
@@ -29,7 +45,7 @@ export default function LembretesPage() {
     <div className="animate-fade">
       <PageHeader
         title="Lembretes WhatsApp"
-        subtitle="Agendamentos 24h e aniversários — fila operacional"
+        subtitle="Agendamentos e aniversários — fila operacional"
       />
       <div className="mb-6 flex flex-wrap gap-2">
         <button
@@ -41,7 +57,7 @@ export default function LembretesPage() {
               : "text-[var(--muted)] hover:bg-black/[0.03]"
           }`}
         >
-          Agendamentos 24h
+          Agendamentos
         </button>
         <button
           type="button"
@@ -60,6 +76,118 @@ export default function LembretesPage() {
   );
 }
 
+function AppointmentReminderSettings({ onSaved }: { onSaved?: () => void }) {
+  const [daysBefore, setDaysBefore] = useState(1);
+  const [sendTime, setSendTime] = useState("09:00");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+  const [updatedAt, setUpdatedAt] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const settings = await api<ReminderSettings>("/api/reminders/settings");
+        if (cancelled) return;
+        setDaysBefore(settings.daysBefore);
+        setSendTime(formatSendTime(settings.sendTime));
+        setUpdatedAt(settings.updatedAt ?? null);
+      } catch {
+        if (!cancelled) setError("Falha ao carregar horário do lembrete");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function save() {
+    setSaving(true);
+    setError(null);
+    setInfo(null);
+    try {
+      const updated = await api<ReminderSettings>("/api/reminders/settings", {
+        method: "PUT",
+        body: JSON.stringify({ daysBefore, sendTime }),
+      });
+      setDaysBefore(updated.daysBefore);
+      setSendTime(formatSendTime(updated.sendTime));
+      setUpdatedAt(updated.updatedAt ?? null);
+      const n = updated.rescheduledCount ?? 0;
+      setInfo(
+        n === 0
+          ? "Preferência salva — nenhum lembrete pendente para recalcular"
+          : `Preferência salva — ${n} lembrete(s) pendente(s) recalculado(s)`,
+      );
+      onSaved?.();
+    } catch (err) {
+      setError((err as ApiError).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const dayLabel = DAY_OPTIONS.find((o) => o.value === daysBefore)?.label ?? `${daysBefore} dia(s) antes`;
+
+  return (
+    <div className={`${cardClass} mb-6 space-y-4`}>
+      <div>
+        <h2 className="font-display text-xl text-[var(--ink)]">Quando enviar</h2>
+        <p className="mt-1 text-sm text-[var(--muted)]">
+          Escolha o dia em relação ao agendamento e o horário do aviso. O envio usa a Evolution API
+          quando estiver configurada; a preferência fica salva mesmo em modo stub.
+        </p>
+      </div>
+      {loading ? (
+        <p className="text-base text-[var(--muted)]">Carregando…</p>
+      ) : (
+        <div className="flex flex-wrap gap-4">
+          <Field label="Dia" hint="Em relação à data do horário">
+            <select
+              className={inputClass + " w-auto min-w-[12rem]"}
+              value={daysBefore}
+              onChange={(e) => setDaysBefore(Number(e.target.value))}
+            >
+              {DAY_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Horário" hint="America/Sao_Paulo">
+            <input
+              className={inputClass + " w-auto"}
+              type="time"
+              value={sendTime}
+              onChange={(e) => setSendTime(e.target.value)}
+            />
+          </Field>
+        </div>
+      )}
+      <p className="text-sm text-[var(--muted)]">
+        Resumo: lembrete {dayLabel.toLowerCase()} às {sendTime}.
+      </p>
+      <div className="flex flex-wrap gap-2.5">
+        <Button disabled={loading || saving || !sendTime} onClick={save}>
+          {saving ? "Salvando…" : "Salvar preferência"}
+        </Button>
+      </div>
+      {error ? <Alert tone="error">{error}</Alert> : null}
+      {info ? <Alert tone="ok">{info}</Alert> : null}
+      {updatedAt ? (
+        <p className="text-sm text-[var(--muted)]">Atualizado em {updatedAt}</p>
+      ) : null}
+    </div>
+  );
+}
+
 function AppointmentReminders() {
   const search = useSearchParams();
   const [status, setStatus] = useState(search.get("status") || "falhou");
@@ -69,6 +197,7 @@ function AppointmentReminders() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [reloadToken, setReloadToken] = useState(0);
 
   async function load() {
     setLoading(true);
@@ -85,7 +214,7 @@ function AppointmentReminders() {
 
   useEffect(() => {
     load();
-  }, [status, from, to]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [status, from, to, reloadToken]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function resend(appointmentId: string) {
     setBusyId(appointmentId);
@@ -102,6 +231,8 @@ function AppointmentReminders() {
 
   return (
     <>
+      <AppointmentReminderSettings onSaved={() => setReloadToken((n) => n + 1)} />
+
       <div className="mb-4 flex flex-wrap gap-3">
         <select className={inputClass + " w-auto"} value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="falhou">Falhou</option>
@@ -112,6 +243,9 @@ function AppointmentReminders() {
         </select>
         <input className={inputClass + " w-auto"} type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
         <input className={inputClass + " w-auto"} type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+        <Button variant="ghost" type="button" onClick={() => setReloadToken((n) => n + 1)}>
+          Atualizar fila
+        </Button>
       </div>
 
       {loading ? <SkeletonList /> : null}

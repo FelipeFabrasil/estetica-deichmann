@@ -2,7 +2,7 @@
 
 MVP interno de **agenda, clientes e procedimentos** para a dona da Estética Deichmann, com WhatsApp via Evolution API:
 
-- lembrete de agendamento **24h antes**
+- lembrete de agendamento WhatsApp (dia/horário configuráveis em `/lembretes`)
 - felicitações de **aniversário** (job diário)
 - **campanhas / ofertas** manuais
 
@@ -104,14 +104,14 @@ Cron opcional:
 
 | Variável | Default | Uso |
 |----------|---------|-----|
-| `REMINDER_CRON` | `0 */5 * * * *` | Lembretes 24h (a cada 5 min) |
+| `REMINDER_CRON` | `0 */5 * * * *` | Poller de lembretes de agendamento (a cada 5 min) |
 | `BIRTHDAY_CRON` | `0 0 9 * * *` | Aniversários (09:00 America/Sao_Paulo) |
 
 ### Testar em stub mode
 
 1. Deixe `EVOLUTION_*` vazias (padrão).
 2. Suba API + frontend.
-3. **Lembretes 24h**: crie agendamento com início ~25h à frente; aguarde o job ou acompanhe em `/lembretes`.
+3. **Lembretes de agendamento**: em `/lembretes` defina dia/horário (padrão: 1 dia antes às 09:00); crie agendamento à frente o bastante; aguarde o job ou acompanhe a fila.
 4. **Aniversários**: cadastre cliente com `birthDate` = hoje → em `/lembretes` aba Aniversários clique **Rodar agora (hoje)** (ou espere o cron) → status `enviado` + nota stub.
 5. **Campanhas**: `/campanhas/nova` → escreva mensagem, escolha todas/selecionadas → envio imediato; detalhe mostra resultados/falhas (no stub, sucesso simulado).
 
@@ -176,12 +176,12 @@ Free tier dorme após idle; Java pode OOM em 512 MB — use plano `1c-2g` na API
 - 1 profissional da agenda (Carol / Carolina Deichmann — horários e bloqueios)
 - Clientes, procedimentos, agendamentos com conflito
 - Registro de atendimento (anotações + recomendação)
-- Lembrete WhatsApp 24h + tela de falhas / reenvio
+- Lembrete WhatsApp de agendamento (dia/horário configuráveis) + tela de falhas / reenvio
 - Aniversário WhatsApp diário + template editável
 - Campanhas / ofertas manuais (público total ou selecionado)
 - **Sem** financeiro
 
-Telas: `/login`, `/agenda`, `/clientes`, `/procedimentos`, `/profissional`, `/lembretes` (24h + aniversários), `/campanhas`.
+Telas: `/login`, `/agenda`, `/clientes`, `/procedimentos`, `/profissional`, `/lembretes` (agendamentos + aniversários), `/campanhas`.
 
 ## API (resumo)
 
@@ -196,7 +196,8 @@ Telas: `/login`, `/agenda`, `/clientes`, `/procedimentos`, `/profissional`, `/le
 | GET | `/api/appointments/agenda?from=&to=` | Agenda |
 | POST/PUT | `/api/appointments` | Criar / remarcar |
 | POST | `/api/appointments/{id}/confirm\|complete\|cancel\|no-show` | Status |
-| GET | `/api/reminders` | Lembretes WA 24h |
+| GET | `/api/reminders` | Fila de lembretes WA de agendamento |
+| GET/PUT | `/api/reminders/settings` | Dia/horário do lembrete (política da clínica) |
 | POST | `/api/reminders/{id}/resend` | Reenviar lembrete |
 | GET/PUT | `/api/birthdays/template` | Template aniversário |
 | GET | `/api/birthdays` | Envios de aniversário |
@@ -205,4 +206,4 @@ Telas: `/login`, `/agenda`, `/clientes`, `/procedimentos`, `/profissional`, `/le
 | GET/POST | `/api/campaigns` | Listar / criar+enviar campanha |
 | GET | `/api/campaigns/{id}` | Detalhe + destinatárias |
 
-Jobs Spring: `app.reminder.cron` (24h) e `app.birthday.cron` (aniversários).
+Jobs Spring: `app.reminder.cron` (poller de agendamentos) e `app.birthday.cron` (aniversários). A política dia/horário do lembrete fica em `reminder_settings` (API `/api/reminders/settings`).

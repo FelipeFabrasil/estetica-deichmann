@@ -154,6 +154,14 @@ export type ReminderItem = {
   reminderSentAt?: string | null;
 };
 
+/** Clinic policy: send WhatsApp reminder N days before the appointment at sendTime. */
+export type ReminderSettings = {
+  daysBefore: number;
+  sendTime: string;
+  updatedAt?: string | null;
+  rescheduledCount?: number | null;
+};
+
 export type MessageTemplate = {
   code: string;
   body: string;

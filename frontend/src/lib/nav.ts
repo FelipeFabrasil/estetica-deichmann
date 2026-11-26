@@ -34,7 +34,7 @@ export const mainNav: NavItem[] = [
   {
     href: "/lembretes",
     label: "Lembretes",
-    description: "WhatsApp 24h e aniversários",
+    description: "WhatsApp de agendamentos e aniversários",
   },
   {
     href: "/campanhas",

@@ -2,6 +2,7 @@ package br.com.esteticadeichmann.web;
 
 import br.com.esteticadeichmann.service.ReminderService;
 import br.com.esteticadeichmann.web.dto.AppointmentDtos;
+import jakarta.validation.Valid;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -28,6 +29,17 @@ public class ReminderController {
         LocalDateTime fromDt = from == null ? null : from.atStartOfDay();
         LocalDateTime toDt = to == null ? null : to.plusDays(1).atStartOfDay().minusNanos(1);
         return reminderService.list(status, fromDt, toDt);
+    }
+
+    @GetMapping("/settings")
+    public AppointmentDtos.ReminderSettingsResponse getSettings() {
+        return reminderService.getSettings();
+    }
+
+    @PutMapping("/settings")
+    public AppointmentDtos.ReminderSettingsResponse updateSettings(
+            @Valid @RequestBody AppointmentDtos.ReminderSettingsUpdateRequest request) {
+        return reminderService.updateSettings(request);
     }
 
     @GetMapping("/failed-count")
