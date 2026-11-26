@@ -46,7 +46,9 @@ app:
     api-key: ${EVOLUTION_API_KEY:}
     instance: ${EVOLUTION_INSTANCE:}
   reminder:
+    # Poller for due appointment reminders (schedule itself comes from reminder_settings in DB)
     cron: ${REMINDER_CRON:0 */5 * * * *}
+    # Legacy default only — day/time policy lives in reminder_settings (UI: /lembretes)
     look-ahead-hours: 24
   birthday:
     # Daily 09:00 America/Sao_Paulo

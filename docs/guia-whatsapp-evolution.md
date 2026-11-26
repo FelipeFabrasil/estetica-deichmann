@@ -146,12 +146,13 @@ curl -s -X POST "http://127.0.0.1:8081/message/sendText/${INSTANCE}" \
   -d '{"number":"5511999999999","text":"Teste Estética Deichmann — Evolution OK"}'
 ```
 
-### 5.2 Lembrete 24h
+### 5.2 Lembrete de agendamento
 
-1. Cadastre cliente com WhatsApp válido (`/clientes`).
-2. Crie agendamento com início **~25h à frente** (`/agenda/novo`).
-3. Aguarde o job (`REMINDER_CRON` padrão: a cada 5 min) ou acompanhe em `/lembretes`.
-4. Status deve ir para `enviado` **sem** nota de stub. Se falhar, use **Reenviar** no detalhe.
+1. Em `/lembretes` → Agendamentos, confira **Quando enviar** (padrão: 1 dia antes às 09:00) e salve se quiser outro dia/horário.
+2. Cadastre cliente com WhatsApp válido (`/clientes`).
+3. Crie agendamento com início à frente o bastante para o horário escolhido (`/agenda/novo`).
+4. Aguarde o job (`REMINDER_CRON` padrão: a cada 5 min) ou acompanhe em `/lembretes`.
+5. Status deve ir para `enviado` **sem** nota de stub. Se falhar, use **Reenviar** no detalhe.
 
 ### 5.3 Aniversário
 

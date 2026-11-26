@@ -1,8 +1,10 @@
 package br.com.esteticadeichmann.web.dto;
 
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.UUID;
 
 public final class AppointmentDtos {
@@ -72,4 +74,14 @@ public final class AppointmentDtos {
             String reminderStatus,
             String reminderError,
             String reminderSentAt) {}
+
+    public record ReminderSettingsResponse(
+            int daysBefore,
+            LocalTime sendTime,
+            String updatedAt,
+            Integer rescheduledCount) {}
+
+    public record ReminderSettingsUpdateRequest(
+            @NotNull @Min(0) @Max(7) Integer daysBefore,
+            @NotNull LocalTime sendTime) {}
 }

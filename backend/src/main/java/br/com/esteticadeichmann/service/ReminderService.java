@@ -1,16 +1,20 @@
 package br.com.esteticadeichmann.service;
 
-import br.com.esteticadeichmann.config.AppProperties;
 import br.com.esteticadeichmann.domain.Appointment;
 import br.com.esteticadeichmann.domain.AppointmentStatus;
+import br.com.esteticadeichmann.domain.ReminderSettings;
 import br.com.esteticadeichmann.domain.ReminderStatus;
 import br.com.esteticadeichmann.repository.AppointmentRepository;
+import br.com.esteticadeichmann.repository.ReminderSettingsRepository;
 import br.com.esteticadeichmann.web.ApiException;
 import br.com.esteticadeichmann.web.dto.AppointmentDtos;
 import br.com.esteticadeichmann.whatsapp.EvolutionWhatsAppClient;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -27,42 +31,66 @@ public class ReminderService {
             DateTimeFormatter.ofPattern("dd/MM/yyyy 'às' HH:mm", Locale.forLanguageTag("pt-BR"));
     private static final List<AppointmentStatus> INACTIVE =
             List.of(AppointmentStatus.CANCELADO, AppointmentStatus.NO_SHOW);
+    private static final List<ReminderStatus> RESCHEDULE_STATUSES =
+            List.of(ReminderStatus.PENDENTE, ReminderStatus.FALHOU, ReminderStatus.NA);
 
     private final AppointmentRepository appointmentRepository;
+    private final ReminderSettingsRepository reminderSettingsRepository;
     private final EvolutionWhatsAppClient whatsAppClient;
-    private final AppProperties appProperties;
 
     public ReminderService(
             AppointmentRepository appointmentRepository,
-            EvolutionWhatsAppClient whatsAppClient,
-            AppProperties appProperties) {
+            ReminderSettingsRepository reminderSettingsRepository,
+            EvolutionWhatsAppClient whatsAppClient) {
         this.appointmentRepository = appointmentRepository;
+        this.reminderSettingsRepository = reminderSettingsRepository;
         this.whatsAppClient = whatsAppClient;
-        this.appProperties = appProperties;
+    }
+
+    @Transactional(readOnly = true)
+    public AppointmentDtos.ReminderSettingsResponse getSettings() {
+        ReminderSettings settings = requireSettings();
+        return toSettingsResponse(settings, null);
+    }
+
+    @Transactional
+    public AppointmentDtos.ReminderSettingsResponse updateSettings(
+            AppointmentDtos.ReminderSettingsUpdateRequest request) {
+        int daysBefore = request.daysBefore();
+        LocalTime sendTime = request.sendTime();
+        if (sendTime == null) {
+            throw ApiException.badRequest("Horário de envio é obrigatório");
+        }
+        // Normalize to minute precision (UI sends HH:mm)
+        sendTime = sendTime.withSecond(0).withNano(0);
+
+        ReminderSettings settings = requireSettings();
+        settings.setDaysBefore(daysBefore);
+        settings.setSendTime(sendTime);
+        settings.setUpdatedAt(Instant.now());
+        reminderSettingsRepository.save(settings);
+
+        int rescheduled = rescheduleOpenReminders(settings);
+        log.info(
+                "Política de lembrete atualizada: {} dia(s) antes às {}; {} agendamento(s) recalculados",
+                daysBefore,
+                sendTime,
+                rescheduled);
+        return toSettingsResponse(settings, rescheduled);
     }
 
     public void scheduleReminder(Appointment appointment) {
-        LocalDateTime scheduledFor =
-                appointment.getStartAt().minusHours(appProperties.getReminder().getLookAheadHours());
-        LocalDateTime now = LocalDateTime.now();
-        if (scheduledFor.isBefore(now) || !appointment.getStartAt().isAfter(now)) {
-            appointment.setReminderStatus(ReminderStatus.NA);
-            appointment.setReminderScheduledFor(null);
-            appointment.setReminderError(null);
-            return;
-        }
-        appointment.setReminderStatus(ReminderStatus.PENDENTE);
-        appointment.setReminderScheduledFor(scheduledFor);
-        appointment.setReminderError(null);
-        appointment.setReminderSentAt(null);
+        applySchedule(appointment, requireSettings());
     }
 
     public void rescheduleReminder(Appointment appointment) {
+        ReminderSettings settings = requireSettings();
         if (appointment.getReminderStatus() == ReminderStatus.ENVIADO) {
-            // keep sent, but if start moved far enough, schedule a new one
-            LocalDateTime scheduledFor =
-                    appointment.getStartAt().minusHours(appProperties.getReminder().getLookAheadHours());
-            if (scheduledFor.isAfter(LocalDateTime.now()) && appointment.getStartAt().isAfter(LocalDateTime.now())) {
+            LocalDateTime scheduledFor = computeScheduledFor(appointment.getStartAt(), settings);
+            LocalDateTime now = LocalDateTime.now();
+            if (scheduledFor != null
+                    && scheduledFor.isAfter(now)
+                    && appointment.getStartAt().isAfter(now)) {
                 appointment.setReminderStatus(ReminderStatus.PENDENTE);
                 appointment.setReminderScheduledFor(scheduledFor);
                 appointment.setReminderError(null);
@@ -70,7 +98,7 @@ public class ReminderService {
             }
             return;
         }
-        scheduleReminder(appointment);
+        applySchedule(appointment, settings);
     }
 
     public void cancelReminder(Appointment appointment) {
@@ -138,11 +166,52 @@ public class ReminderService {
                 appointment.getReminderSentAt() == null ? null : appointment.getReminderSentAt().toString());
     }
 
+    private int rescheduleOpenReminders(ReminderSettings settings) {
+        List<Appointment> open = appointmentRepository.findForReminderReschedule(
+                LocalDateTime.now(), INACTIVE, RESCHEDULE_STATUSES);
+        for (Appointment appointment : open) {
+            applySchedule(appointment, settings);
+            appointmentRepository.save(appointment);
+        }
+        return open.size();
+    }
+
+    private void applySchedule(Appointment appointment, ReminderSettings settings) {
+        LocalDateTime scheduledFor = computeScheduledFor(appointment.getStartAt(), settings);
+        LocalDateTime now = LocalDateTime.now();
+        if (scheduledFor == null
+                || !scheduledFor.isAfter(now)
+                || !appointment.getStartAt().isAfter(now)) {
+            appointment.setReminderStatus(ReminderStatus.NA);
+            appointment.setReminderScheduledFor(null);
+            appointment.setReminderError(null);
+            return;
+        }
+        appointment.setReminderStatus(ReminderStatus.PENDENTE);
+        appointment.setReminderScheduledFor(scheduledFor);
+        appointment.setReminderError(null);
+        appointment.setReminderSentAt(null);
+    }
+
+    /**
+     * Reminder fires at {@code sendTime} on {@code appointmentDate - daysBefore}.
+     * Returns null when the computed instant would be after (or at) the appointment start.
+     */
+    static LocalDateTime computeScheduledFor(LocalDateTime appointmentStart, ReminderSettings settings) {
+        LocalDate sendDate = appointmentStart.toLocalDate().minusDays(settings.getDaysBefore());
+        LocalDateTime scheduledFor = LocalDateTime.of(sendDate, settings.getSendTime());
+        if (!scheduledFor.isBefore(appointmentStart)) {
+            return null;
+        }
+        return scheduledFor;
+    }
+
     private void send(Appointment appointment) {
+        String whenPhrase = relativeDayPhrase(appointment.getStartAt());
         String message = "Olá " + appointment.getClient().getName()
                 + "! Lembrete da Estética Deichmann: seu horário de "
                 + appointment.getProcedure().getName()
-                + " é amanhã, " + appointment.getStartAt().format(MSG_FMT) + ".";
+                + " " + whenPhrase + ", " + appointment.getStartAt().format(MSG_FMT) + ".";
         EvolutionWhatsAppClient.SendResult result =
                 whatsAppClient.sendText(appointment.getClient().getWhatsapp(), message);
         if (result.success()) {
@@ -153,6 +222,32 @@ public class ReminderService {
             appointment.setReminderStatus(ReminderStatus.FALHOU);
             appointment.setReminderError(result.error());
         }
+    }
+
+    private static String relativeDayPhrase(LocalDateTime appointmentStart) {
+        long days = ChronoUnit.DAYS.between(LocalDate.now(), appointmentStart.toLocalDate());
+        if (days <= 0) {
+            return "é hoje";
+        }
+        if (days == 1) {
+            return "é amanhã";
+        }
+        return "é em " + days + " dias";
+    }
+
+    private ReminderSettings requireSettings() {
+        return reminderSettingsRepository
+                .findSingleton()
+                .orElseThrow(() -> ApiException.notFound("Configuração de lembretes não encontrada"));
+    }
+
+    private AppointmentDtos.ReminderSettingsResponse toSettingsResponse(
+            ReminderSettings settings, Integer rescheduledCount) {
+        return new AppointmentDtos.ReminderSettingsResponse(
+                settings.getDaysBefore(),
+                settings.getSendTime(),
+                settings.getUpdatedAt() == null ? null : settings.getUpdatedAt().toString(),
+                rescheduledCount);
     }
 
     private ReminderStatus parseStatus(String statusFilter) {
