@@ -21,7 +21,7 @@ import {
 type Tab = "agendamentos" | "aniversarios";
 
 const DAY_OPTIONS: { value: number; label: string }[] = [
-  { value: 0, label: "No mesmo dia do horário" },
+  { value: 0, label: "No mesmo dia do horário agendado" },
   { value: 1, label: "1 dia antes" },
   { value: 2, label: "2 dias antes" },
   { value: 3, label: "3 dias antes" },
@@ -30,15 +30,6 @@ const DAY_OPTIONS: { value: number; label: string }[] = [
   { value: 6, label: "6 dias antes" },
   { value: 7, label: "7 dias antes" },
 ];
-
-function reminderSummary(daysBefore: number, sendTime: string): string {
-  if (daysBefore === 0) {
-    return `Resumo: no mesmo dia do agendamento, às ${sendTime} (ex.: cliente às 16:00 → lembrete de manhã, no dia).`;
-  }
-  const dayLabel =
-    DAY_OPTIONS.find((o) => o.value === daysBefore)?.label ?? `${daysBefore} dia(s) antes`;
-  return `Resumo: lembrete ${dayLabel.toLowerCase()}, às ${sendTime}.`;
-}
 
 function formatSendTime(value: string | undefined | null): string {
   if (!value) return "09:00";
@@ -147,9 +138,7 @@ function AppointmentReminderSettings({ onSaved }: { onSaved?: () => void }) {
       <div>
         <h2 className="font-display text-xl text-[var(--ink)]">Quando enviar</h2>
         <p className="mt-1 text-sm text-[var(--muted)]">
-          Escolha o dia e o horário do aviso em relação ao agendamento. Dá para enviar{" "}
-          <span className="text-[var(--ink)]">no mesmo dia</span> — por exemplo, cliente marcada às
-          16:00 e lembrete de manhã (antes do horário).
+          Escolha o dia e o horário do aviso em relação ao agendamento.
         </p>
       </div>
       {loading ? (
@@ -158,10 +147,10 @@ function AppointmentReminderSettings({ onSaved }: { onSaved?: () => void }) {
         <div className="flex flex-wrap gap-4">
           <Field
             label="Dia"
-            hint="Inclui “No mesmo dia do horário” para aviso no dia da sessão"
+            hint={'"No mesmo dia do horário agendado" para aviso na manhã do dia do horário'}
           >
             <select
-              className={inputClass + " w-auto min-w-[14rem]"}
+              className={inputClass + " w-auto min-w-[16rem]"}
               value={daysBefore}
               onChange={(e) => setDaysBefore(Number(e.target.value))}
             >
@@ -172,14 +161,7 @@ function AppointmentReminderSettings({ onSaved }: { onSaved?: () => void }) {
               ))}
             </select>
           </Field>
-          <Field
-            label="Horário do aviso"
-            hint={
-              daysBefore === 0
-                ? "Precisa ser antes do horário da cliente (ex.: 09:00 para sessão à tarde)"
-                : "Horário local (America/Sao_Paulo)"
-            }
-          >
+          <Field label="Horário do aviso">
             <input
               className={inputClass + " w-auto"}
               type="time"
@@ -189,7 +171,6 @@ function AppointmentReminderSettings({ onSaved }: { onSaved?: () => void }) {
           </Field>
         </div>
       )}
-      <p className="text-sm text-[var(--muted)]">{reminderSummary(daysBefore, sendTime)}</p>
       <div className="flex flex-wrap gap-2.5">
         <Button disabled={loading || saving || !sendTime} onClick={save}>
           {saving ? "Salvando…" : "Salvar preferência"}
