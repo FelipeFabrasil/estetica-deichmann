@@ -1,0 +1,179 @@
+# Produção na VPS (Hostinger / Ubuntu) — API + Next + Postgres + Evolution + Caddy.
+# Uso: docs/deploy-hostinger.md
+#
+#   cp .env.production.example .env   # edite segredos na VPS
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# Rede interna: web → api:8080 · api → postgres / evolution-api:8081
+# Público: só Caddy (80/443). Postgres e Redis NÃO são publicados.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: estetica-deichmann-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-estetica_deichmann}
+      POSTGRES_USER: ${POSTGRES_USER:-deichmann}
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - estetica
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: estetica-deichmann-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: "postgres://${POSTGRES_USER:-deichmann}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-estetica_deichmann}"
+      JWT_SECRET: "${JWT_SECRET:?set JWT_SECRET in .env}"
+      OWNER_INVITE_CODE: "${OWNER_INVITE_CODE:?set OWNER_INVITE_CODE in .env}"
+      CORS_ORIGINS: "${CORS_ORIGINS:-https://${DOMAIN}}"
+      JAVA_OPTS: "${JAVA_OPTS:--XX:MaxRAMPercentage=60.0 -Xms64m}"
+      EVOLUTION_API_URL: ${EVOLUTION_API_URL:-http://evolution-api:8081}
+      EVOLUTION_API_KEY: ${EVOLUTION_API_KEY:-}
+      EVOLUTION_INSTANCE: ${EVOLUTION_INSTANCE:-estetica-deichmann}
+      SEED_OWNER_USERNAME: ${SEED_OWNER_USERNAME:-carol}
+      SEED_OWNER_EMAIL: ${SEED_OWNER_EMAIL:-dona@esteticadeichmann.com.br}
+      SEED_OWNER_NAME: ${SEED_OWNER_NAME:-Carol}
+      SEED_PROFESSIONAL_NAME: ${SEED_PROFESSIONAL_NAME:-Carolina Deichmann}
+      # Em produção, deixe vazio para não criar usuário de demo
+      SEED_TEST_OWNER_USERNAME: ${SEED_TEST_OWNER_USERNAME:-}
+      SEED_TEST_OWNER_PASSWORD: ${SEED_TEST_OWNER_PASSWORD:-}
+    networks:
+      - estetica
+
+  web:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: estetica-deichmann-web
+    restart: unless-stopped
+    depends_on:
+      - api
+    environment:
+      BACKEND_URL: http://api:8080
+      NEXT_PUBLIC_API_URL: ""
+      PORT: "3000"
+      HOSTNAME: 0.0.0.0
+    networks:
+      - estetica
+
+  # --- Evolution (WhatsApp) ---
+  evolution-postgres:
+    image: postgres:16-alpine
+    container_name: estetica-evolution-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: evolution
+      POSTGRES_USER: evolution
+      POSTGRES_PASSWORD: ${EVOLUTION_POSTGRES_PASSWORD:-evolution}
+      PGPORT: "5433"
+    command: ["postgres", "-p", "5433"]
+    volumes:
+      - evolution_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U evolution -d evolution -p 5433"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - estetica
+
+  evolution-redis:
+    image: redis:7-alpine
+    container_name: estetica-evolution-redis
+    restart: unless-stopped
+    command: ["redis-server", "--port", "6380", "--appendonly", "yes"]
+    volumes:
+      - evolution_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-p", "6380", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - estetica
+
+  evolution-api:
+    image: evoapicloud/evolution-api:v2.2.3
+    container_name: estetica-evolution-api
+    restart: unless-stopped
+    depends_on:
+      evolution-postgres:
+        condition: service_healthy
+      evolution-redis:
+        condition: service_healthy
+    environment:
+      SERVER_PORT: "8081"
+      SERVER_URL: ${EVOLUTION_SERVER_URL:-http://evolution-api:8081}
+      AUTHENTICATION_API_KEY: "${EVOLUTION_API_KEY:?set EVOLUTION_API_KEY in .env}"
+      AUTHENTICATION_EXPOSE_IN_FETCH_INSTANCES: "true"
+      LANGUAGE: pt
+      DOCKER_ENV: "true"
+      NODE_OPTIONS: "--dns-result-order=ipv4first"
+      DATABASE_ENABLED: "true"
+      DATABASE_PROVIDER: postgresql
+      DATABASE_CONNECTION_URI: postgresql://evolution:${EVOLUTION_POSTGRES_PASSWORD:-evolution}@evolution-postgres:5433/evolution?schema=public
+      DATABASE_CONNECTION_CLIENT_NAME: evolution_estetica
+      DATABASE_SAVE_DATA_INSTANCE: "true"
+      DATABASE_SAVE_DATA_NEW_MESSAGE: "true"
+      DATABASE_SAVE_MESSAGE_UPDATE: "true"
+      DATABASE_SAVE_DATA_CONTACTS: "true"
+      DATABASE_SAVE_DATA_CHATS: "true"
+      CACHE_REDIS_ENABLED: "true"
+      CACHE_REDIS_URI: redis://evolution-redis:6380/1
+      CACHE_REDIS_PREFIX_KEY: evolution
+      CONFIG_SESSION_PHONE_CLIENT: Chrome
+      CONFIG_SESSION_PHONE_NAME: Chrome
+      CONFIG_SESSION_PHONE_VERSION: "2.3000.1015901307"
+      LOG_LEVEL: ERROR,WARN,INFO,LOG
+      QRCODE_LIMIT: "30"
+    volumes:
+      - evolution_instances:/evolution/instances
+    networks:
+      - estetica
+
+  # HTTPS + reverse proxy (domínio → Next; proxy /api já é same-origin no Next)
+  caddy:
+    image: caddy:2-alpine
+    container_name: estetica-deichmann-caddy
+    restart: unless-stopped
+    depends_on:
+      - web
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: "${DOMAIN:?set DOMAIN in .env}"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - estetica
+
+networks:
+  estetica:
+    name: estetica-net
+    driver: bridge
+
+volumes:
+  postgres_data:
+  evolution_postgres_data:
+  evolution_redis_data:
+  evolution_instances:
+  caddy_data:
+  caddy_config:

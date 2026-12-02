@@ -13,9 +13,12 @@ Stack: **Spring Boot + PostgreSQL + Spring Security + Scheduler** · **Next.js (
 ```
 backend/          API Spring Boot (Java 21) + Dockerfile + fly.toml
 frontend/         App Next.js + Dockerfile + fly.toml
-docs/             Guias (WhatsApp / Evolution / Fly)
+docs/             Guias (WhatsApp / Evolution / Fly / Render / Hostinger)
 docker-compose.yml  PostgreSQL local (+ Evolution opcional, profile evolution)
+docker-compose.prod.yml  Stack VPS (API + web + Postgres + Evolution + Caddy)
 .env.example        Chaves EVOLUTION_* alinhadas ao compose
+.env.production.example  Modelo de segredos para VPS / Hostinger
+deploy/Caddyfile    HTTPS (Let’s Encrypt) para produção
 ```
 
 ## Pré-requisitos
@@ -168,7 +171,15 @@ Alternativa ao Fly / OCI: Blueprint na raiz (`render.yaml`) — Postgres free + 
 
 Passo a passo (GitHub → Blueprint → secrets → URL): **[docs/deploy-render.md](./docs/deploy-render.md)**.
 
-Free tier dorme após idle; Java pode OOM em 512 MB — use plano `1c-2g` na API se precisar.
+Free tier dorme após idle; Java pode OOM em 512 MB — use plano `1c-2g` na API se precisar. Postgres free expira ~30 dias — migração recomendada: **Hostinger VPS** abaixo.
+
+## Deploy na Hostinger (VPS)
+
+Caminho recomendado para produção estável (app + Postgres + Evolution/WhatsApp): VPS Ubuntu com Docker Compose + Caddy (HTTPS).
+
+Passo a passo (hPanel → SSH → compose → dump do Render → DNS/HTTPS → WhatsApp → cutover): **[docs/deploy-hostinger.md](./docs/deploy-hostinger.md)**.
+
+Requer **VPS com SSH** (não hospedagem compartilhada).
 
 ## Escopo MVP
 
