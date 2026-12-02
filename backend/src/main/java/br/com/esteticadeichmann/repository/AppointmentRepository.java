@@ -63,6 +63,12 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID> 
             """)
     List<Appointment> findByClientIdOrderByStartAtDesc(@Param("clientId") UUID clientId);
 
+    /**
+     * {@code from}/{@code to} must be non-null. PostgreSQL cannot infer JDBC types for
+     * {@code (:from IS NULL OR ...)} bindings (Hibernate expands each named param twice),
+     * which caused production 500s on GET /api/reminders after the lembretes queue UI
+     * started calling this query on every load.
+     */
     @Query("""
             SELECT a FROM Appointment a
             JOIN FETCH a.client
@@ -70,8 +76,8 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID> 
             JOIN FETCH a.professional
             LEFT JOIN FETCH a.reminderRecipient
             WHERE a.reminderStatus = :status
-              AND (:from IS NULL OR a.startAt >= :from)
-              AND (:to IS NULL OR a.startAt <= :to)
+              AND a.startAt >= :from
+              AND a.startAt <= :to
             ORDER BY a.reminderScheduledFor ASC NULLS LAST, a.startAt ASC
             """)
     List<Appointment> findReminders(
