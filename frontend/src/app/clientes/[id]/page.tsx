@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
 import type { ClientDetail, ClientPackage, PackageTemplate } from "@/lib/types";
 import {
@@ -20,12 +20,14 @@ import {
 
 export default function ClienteDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const router = useRouter();
   const [client, setClient] = useState<ClientDetail | null>(null);
   const [templates, setTemplates] = useState<PackageTemplate[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [assigning, setAssigning] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [templateId, setTemplateId] = useState("");
   const [startedAt, setStartedAt] = useState(() => new Date().toISOString().slice(0, 10));
 
@@ -114,6 +116,23 @@ export default function ClienteDetailPage() {
     }
   }
 
+  async function deleteClient() {
+    if (!client) return;
+    const ok = window.confirm(
+      `Excluir ${client.name}?\n\nAgendamentos futuros serão cancelados e pacotes ativos serão pausados. O histórico permanece.`,
+    );
+    if (!ok) return;
+    setDeleting(true);
+    setError(null);
+    try {
+      await api(`/api/clients/${id}`, { method: "DELETE" });
+      router.push("/clientes");
+    } catch (err) {
+      setError((err as ApiError).message);
+      setDeleting(false);
+    }
+  }
+
   if (!client && !error) return <SkeletonList />;
   if (error && !client) return <Alert tone="error">{error}</Alert>;
   if (!client) return <Alert tone="error">Erro</Alert>;
@@ -134,6 +153,9 @@ export default function ClienteDetailPage() {
             <ButtonLink href="/clientes" variant="ghost">← Clientes</ButtonLink>
             <ButtonLink href={`/clientes/${id}/editar`} variant="secondary">Editar</ButtonLink>
             <ButtonLink href={`/agenda/novo?cliente=${id}`}>Agendar</ButtonLink>
+            <Button type="button" variant="danger" disabled={deleting} onClick={deleteClient}>
+              {deleting ? "Excluindo…" : "Excluir"}
+            </Button>
           </>
         }
       />

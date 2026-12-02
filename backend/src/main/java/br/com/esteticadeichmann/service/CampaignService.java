@@ -122,7 +122,7 @@ public class CampaignService {
 
     private List<Client> resolveRecipients(MessageDtos.CampaignCreateRequest request) {
         if (Boolean.TRUE.equals(request.allClients())) {
-            return clientRepository.findAllByOrderByNameAsc();
+            return clientRepository.findByActiveTrueOrderByNameAsc();
         }
         List<UUID> ids = request.clientIds() == null ? List.of() : request.clientIds();
         if (ids.isEmpty()) {

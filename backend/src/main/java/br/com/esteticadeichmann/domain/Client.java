@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
+import org.hibernate.annotations.ColumnDefault;
 
 @Entity
 @Table(name = "clients")
@@ -25,6 +26,15 @@ public class Client {
 
     @Column(length = 2000)
     private String notes;
+
+    /**
+     * Soft-delete flag (same pattern as procedures / package templates).
+     * Must ship a DB DEFAULT so {@code ddl-auto: update} can add the column on
+     * existing Postgres volumes without failing on populated rows.
+     */
+    @Column(nullable = false)
+    @ColumnDefault("true")
+    private boolean active = true;
 
     @Column(nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
@@ -83,6 +93,14 @@ public class Client {
 
     public void setNotes(String notes) {
         this.notes = notes;
+    }
+
+    public boolean isActive() {
+        return active;
+    }
+
+    public void setActive(boolean active) {
+        this.active = active;
     }
 
     public Instant getCreatedAt() {

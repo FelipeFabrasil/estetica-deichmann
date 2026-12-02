@@ -35,5 +35,13 @@ public class SchemaRepair implements ApplicationRunner {
                 ADD COLUMN IF NOT EXISTS reminder_manual_schedule boolean NOT NULL DEFAULT false
                 """);
         log.info("Schema repair ensured appointments.reminder_manual_schedule exists");
+
+        // Soft-delete for clients — same NOT NULL + DEFAULT pattern as above.
+        jdbcTemplate.execute(
+                """
+                ALTER TABLE clients
+                ADD COLUMN IF NOT EXISTS active boolean NOT NULL DEFAULT true
+                """);
+        log.info("Schema repair ensured clients.active exists");
     }
 }

@@ -39,10 +39,11 @@ public interface ClientPackageRepository extends JpaRepository<ClientPackage, UU
     @Query(
             """
             select cp from ClientPackage cp
-            join fetch cp.client
+            join fetch cp.client c
             join fetch cp.packageTemplate t
             left join fetch t.procedure
             where cp.status = :status
+              and c.active = true
             order by cp.startedAt desc
             """)
     List<ClientPackage> findByStatusOrderByStartedAtDesc(@Param("status") ClientPackageStatus status);
@@ -50,9 +51,10 @@ public interface ClientPackageRepository extends JpaRepository<ClientPackage, UU
     @Query(
             """
             select cp from ClientPackage cp
-            join fetch cp.client
+            join fetch cp.client c
             join fetch cp.packageTemplate t
             left join fetch t.procedure
+            where c.active = true
             order by cp.startedAt desc
             """)
     List<ClientPackage> findAllFetchedOrderByStartedAtDesc();
@@ -60,10 +62,11 @@ public interface ClientPackageRepository extends JpaRepository<ClientPackage, UU
     @Query(
             """
             select cp from ClientPackage cp
-            join fetch cp.client
+            join fetch cp.client c
             join fetch cp.packageTemplate t
             left join fetch t.procedure
             where cp.status = :status
+              and c.active = true
               and cp.pausedAt is not null
               and cp.pausedAt <= :pausedBefore
             order by cp.pausedAt asc
@@ -71,5 +74,14 @@ public interface ClientPackageRepository extends JpaRepository<ClientPackage, UU
     List<ClientPackage> findPausedFollowUp(
             @Param("status") ClientPackageStatus status, @Param("pausedBefore") LocalDateTime pausedBefore);
 
-    long countByStatusAndPausedAtLessThanEqual(ClientPackageStatus status, LocalDateTime pausedBefore);
+    @Query(
+            """
+            select count(cp) from ClientPackage cp
+            where cp.status = :status
+              and cp.client.active = true
+              and cp.pausedAt is not null
+              and cp.pausedAt <= :pausedBefore
+            """)
+    long countByStatusAndPausedAtLessThanEqual(
+            @Param("status") ClientPackageStatus status, @Param("pausedBefore") LocalDateTime pausedBefore);
 }

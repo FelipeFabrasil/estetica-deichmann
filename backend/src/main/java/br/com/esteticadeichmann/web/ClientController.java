@@ -5,6 +5,7 @@ import br.com.esteticadeichmann.web.dto.ClientDtos;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -36,5 +37,11 @@ public class ClientController {
     public ClientDtos.ClientResponse update(
             @PathVariable UUID id, @Valid @RequestBody ClientDtos.ClientRequest request) {
         return clientService.update(id, request);
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable UUID id) {
+        clientService.delete(id);
     }
 }
