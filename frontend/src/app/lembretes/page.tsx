@@ -276,7 +276,9 @@ function AppointmentReminders() {
                   {item.reminderError ? ` · Erro: ${item.reminderError}` : ""}
                 </p>
                 <div className="mt-4 flex flex-wrap gap-2.5">
-                  {(item.reminderStatus === "falhou" || item.reminderStatus === "pendente") && (
+                  {(item.reminderStatus === "falhou"
+                    || item.reminderStatus === "pendente"
+                    || item.reminderStatus === "n/a") && (
                     <Button
                       variant="secondary"
                       disabled={busyId === item.appointmentId}

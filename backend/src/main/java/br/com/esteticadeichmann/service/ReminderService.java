@@ -9,6 +9,7 @@ import br.com.esteticadeichmann.repository.ReminderSettingsRepository;
 import br.com.esteticadeichmann.web.ApiException;
 import br.com.esteticadeichmann.web.dto.AppointmentDtos;
 import br.com.esteticadeichmann.whatsapp.EvolutionWhatsAppClient;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -37,14 +38,17 @@ public class ReminderService {
     private final AppointmentRepository appointmentRepository;
     private final ReminderSettingsRepository reminderSettingsRepository;
     private final EvolutionWhatsAppClient whatsAppClient;
+    private final Clock clock;
 
     public ReminderService(
             AppointmentRepository appointmentRepository,
             ReminderSettingsRepository reminderSettingsRepository,
-            EvolutionWhatsAppClient whatsAppClient) {
+            EvolutionWhatsAppClient whatsAppClient,
+            Clock clock) {
         this.appointmentRepository = appointmentRepository;
         this.reminderSettingsRepository = reminderSettingsRepository;
         this.whatsAppClient = whatsAppClient;
+        this.clock = clock;
     }
 
     @Transactional(readOnly = true)
@@ -87,7 +91,8 @@ public class ReminderService {
         ReminderSettings settings = requireSettings();
         if (appointment.getReminderStatus() == ReminderStatus.ENVIADO) {
             LocalDateTime scheduledFor = computeScheduledFor(appointment.getStartAt(), settings);
-            LocalDateTime now = LocalDateTime.now();
+            LocalDateTime now = LocalDateTime.now(clock);
+            // Already sent: only reopen if the new send window is still in the future.
             if (scheduledFor != null
                     && scheduledFor.isAfter(now)
                     && appointment.getStartAt().isAfter(now)) {
@@ -119,7 +124,7 @@ public class ReminderService {
                         a.getProcedure().getName(),
                         a.getStartAt(),
                         a.getReminderScheduledFor(),
-                        a.getReminderStatus().name().toLowerCase().replace('_', '-'),
+                        reminderStatusLabel(a.getReminderStatus()),
                         a.getReminderError(),
                         a.getReminderSentAt() == null ? null : a.getReminderSentAt().toString()))
                 .toList();
@@ -127,12 +132,12 @@ public class ReminderService {
 
     @Transactional(readOnly = true)
     public long countFailedFuture() {
-        return appointmentRepository.countFailedFutureReminders(LocalDateTime.now(), INACTIVE);
+        return appointmentRepository.countFailedFutureReminders(LocalDateTime.now(clock), INACTIVE);
     }
 
     @Transactional
     public void processDueReminders() {
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(clock);
         List<Appointment> due = appointmentRepository.findDueReminders(now, INACTIVE);
         for (Appointment appointment : due) {
             send(appointment);
@@ -150,8 +155,8 @@ public class ReminderService {
         if (INACTIVE.contains(appointment.getStatus())) {
             throw ApiException.badRequest("Agendamento cancelado/no-show — lembrete não se aplica");
         }
-        if (!appointment.getStartAt().isAfter(LocalDateTime.now().plusHours(2))) {
-            throw ApiException.badRequest("Reenvio só é permitido com mais de algumas horas de antecedência");
+        if (!appointment.getStartAt().isAfter(LocalDateTime.now(clock))) {
+            throw ApiException.badRequest("Reenvio só é permitido antes do horário do agendamento");
         }
         send(appointment);
         appointmentRepository.save(appointment);
@@ -161,14 +166,14 @@ public class ReminderService {
                 appointment.getProcedure().getName(),
                 appointment.getStartAt(),
                 appointment.getReminderScheduledFor(),
-                appointment.getReminderStatus().name().toLowerCase().replace('_', '-'),
+                reminderStatusLabel(appointment.getReminderStatus()),
                 appointment.getReminderError(),
                 appointment.getReminderSentAt() == null ? null : appointment.getReminderSentAt().toString());
     }
 
     private int rescheduleOpenReminders(ReminderSettings settings) {
         List<Appointment> open = appointmentRepository.findForReminderReschedule(
-                LocalDateTime.now(), INACTIVE, RESCHEDULE_STATUSES);
+                LocalDateTime.now(clock), INACTIVE, RESCHEDULE_STATUSES);
         for (Appointment appointment : open) {
             applySchedule(appointment, settings);
             appointmentRepository.save(appointment);
@@ -178,10 +183,11 @@ public class ReminderService {
 
     private void applySchedule(Appointment appointment, ReminderSettings settings) {
         LocalDateTime scheduledFor = computeScheduledFor(appointment.getStartAt(), settings);
-        LocalDateTime now = LocalDateTime.now();
-        if (scheduledFor == null
-                || !scheduledFor.isAfter(now)
-                || !appointment.getStartAt().isAfter(now)) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        // N/A only when there is no valid send slot, or the appointment already started.
+        // If the configured send clock already passed but the session is still upcoming,
+        // keep PENDENTE so the next cron tick sends ASAP (same-day late booking).
+        if (scheduledFor == null || !appointment.getStartAt().isAfter(now)) {
             appointment.setReminderStatus(ReminderStatus.NA);
             appointment.setReminderScheduledFor(null);
             appointment.setReminderError(null);
@@ -227,8 +233,8 @@ public class ReminderService {
         }
     }
 
-    private static String relativeDayPhrase(LocalDateTime appointmentStart) {
-        long days = ChronoUnit.DAYS.between(LocalDate.now(), appointmentStart.toLocalDate());
+    private String relativeDayPhrase(LocalDateTime appointmentStart) {
+        long days = ChronoUnit.DAYS.between(LocalDate.now(clock), appointmentStart.toLocalDate());
         if (days <= 0) {
             return "é hoje";
         }
@@ -266,5 +272,12 @@ public class ReminderService {
         } catch (IllegalArgumentException ex) {
             throw ApiException.badRequest("Status de lembrete inválido: " + statusFilter);
         }
+    }
+
+    static String reminderStatusLabel(ReminderStatus status) {
+        if (status == ReminderStatus.NA) {
+            return "n/a";
+        }
+        return status.name().toLowerCase(Locale.ROOT).replace('_', '-');
     }
 }

@@ -14,5 +14,7 @@ COPY docker-entrypoint.sh /app/docker-entrypoint.sh
 RUN chmod +x /app/docker-entrypoint.sh
 USER app
 EXPOSE 8080
+# Clinic local time — ReminderService / schedulers treat LocalDateTime as America/Sao_Paulo.
+ENV TZ=America/Sao_Paulo
 ENV JAVA_OPTS="-XX:MaxRAMPercentage=75.0"
 ENTRYPOINT ["/app/docker-entrypoint.sh"]
