@@ -68,6 +68,7 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID> 
             JOIN FETCH a.client
             JOIN FETCH a.procedure
             JOIN FETCH a.professional
+            LEFT JOIN FETCH a.reminderRecipient
             WHERE a.reminderStatus = :status
               AND (:from IS NULL OR a.startAt >= :from)
               AND (:to IS NULL OR a.startAt <= :to)
@@ -92,6 +93,7 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID> 
             SELECT a FROM Appointment a
             JOIN FETCH a.client
             JOIN FETCH a.procedure
+            LEFT JOIN FETCH a.reminderRecipient
             WHERE a.reminderStatus = br.com.esteticadeichmann.domain.ReminderStatus.PENDENTE
               AND a.reminderScheduledFor IS NOT NULL
               AND a.reminderScheduledFor <= :now

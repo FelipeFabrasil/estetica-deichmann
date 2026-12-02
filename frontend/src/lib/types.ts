@@ -145,6 +145,7 @@ export type AgendaResponse = {
 
 export type ReminderItem = {
   appointmentId: string;
+  appointmentClientId: string;
   clientName: string;
   procedureName: string;
   appointmentStartAt: string;
@@ -152,6 +153,9 @@ export type ReminderItem = {
   reminderStatus: ReminderStatus;
   reminderError?: string | null;
   reminderSentAt?: string | null;
+  recipientClientId: string;
+  recipientClientName: string;
+  recipientWhatsapp: string;
 };
 
 /** Clinic policy: send WhatsApp reminder N days before the appointment at sendTime. */

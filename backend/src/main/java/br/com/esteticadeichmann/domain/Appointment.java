@@ -61,6 +61,14 @@ public class Appointment {
     @Column(length = 1000)
     private String reminderError;
 
+    /**
+     * Optional WhatsApp recipient override. When null, the appointment client receives the reminder.
+     * Useful when the booked person differs from who should get the message.
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "reminder_recipient_client_id")
+    private Client reminderRecipient;
+
     @Column(nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
@@ -198,6 +206,14 @@ public class Appointment {
 
     public void setReminderError(String reminderError) {
         this.reminderError = reminderError;
+    }
+
+    public Client getReminderRecipient() {
+        return reminderRecipient;
+    }
+
+    public void setReminderRecipient(Client reminderRecipient) {
+        this.reminderRecipient = reminderRecipient;
     }
 
     public Instant getCreatedAt() {

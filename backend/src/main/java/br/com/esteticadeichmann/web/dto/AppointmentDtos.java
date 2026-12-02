@@ -67,13 +67,17 @@ public final class AppointmentDtos {
 
     public record ReminderResponse(
             UUID appointmentId,
+            UUID appointmentClientId,
             String clientName,
             String procedureName,
             LocalDateTime appointmentStartAt,
             LocalDateTime reminderScheduledFor,
             String reminderStatus,
             String reminderError,
-            String reminderSentAt) {}
+            String reminderSentAt,
+            UUID recipientClientId,
+            String recipientClientName,
+            String recipientWhatsapp) {}
 
     public record ReminderSettingsResponse(
             int daysBefore,
@@ -84,4 +88,8 @@ public final class AppointmentDtos {
     public record ReminderSettingsUpdateRequest(
             @NotNull @Min(0) @Max(7) Integer daysBefore,
             @NotNull LocalTime sendTime) {}
+
+    public record ReminderRecipientUpdateRequest(@NotNull UUID clientId) {}
+
+    public record ReminderResendRequest(UUID clientId) {}
 }

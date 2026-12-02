@@ -2,9 +2,11 @@ package br.com.esteticadeichmann.service;
 
 import br.com.esteticadeichmann.domain.Appointment;
 import br.com.esteticadeichmann.domain.AppointmentStatus;
+import br.com.esteticadeichmann.domain.Client;
 import br.com.esteticadeichmann.domain.ReminderSettings;
 import br.com.esteticadeichmann.domain.ReminderStatus;
 import br.com.esteticadeichmann.repository.AppointmentRepository;
+import br.com.esteticadeichmann.repository.ClientRepository;
 import br.com.esteticadeichmann.repository.ReminderSettingsRepository;
 import br.com.esteticadeichmann.web.ApiException;
 import br.com.esteticadeichmann.web.dto.AppointmentDtos;
@@ -37,16 +39,19 @@ public class ReminderService {
 
     private final AppointmentRepository appointmentRepository;
     private final ReminderSettingsRepository reminderSettingsRepository;
+    private final ClientRepository clientRepository;
     private final EvolutionWhatsAppClient whatsAppClient;
     private final Clock clock;
 
     public ReminderService(
             AppointmentRepository appointmentRepository,
             ReminderSettingsRepository reminderSettingsRepository,
+            ClientRepository clientRepository,
             EvolutionWhatsAppClient whatsAppClient,
             Clock clock) {
         this.appointmentRepository = appointmentRepository;
         this.reminderSettingsRepository = reminderSettingsRepository;
+        this.clientRepository = clientRepository;
         this.whatsAppClient = whatsAppClient;
         this.clock = clock;
     }
@@ -118,15 +123,7 @@ public class ReminderService {
     public List<AppointmentDtos.ReminderResponse> list(String statusFilter, LocalDateTime from, LocalDateTime to) {
         ReminderStatus status = parseStatus(statusFilter);
         return appointmentRepository.findReminders(status, from, to).stream()
-                .map(a -> new AppointmentDtos.ReminderResponse(
-                        a.getId(),
-                        a.getClient().getName(),
-                        a.getProcedure().getName(),
-                        a.getStartAt(),
-                        a.getReminderScheduledFor(),
-                        reminderStatusLabel(a.getReminderStatus()),
-                        a.getReminderError(),
-                        a.getReminderSentAt() == null ? null : a.getReminderSentAt().toString()))
+                .map(this::toReminderResponse)
                 .toList();
     }
 
@@ -149,26 +146,51 @@ public class ReminderService {
     }
 
     @Transactional
-    public AppointmentDtos.ReminderResponse resend(UUID appointmentId) {
-        Appointment appointment = appointmentRepository.findById(appointmentId)
+    public AppointmentDtos.ReminderResponse updateRecipient(
+            UUID appointmentId, AppointmentDtos.ReminderRecipientUpdateRequest request) {
+        Appointment appointment = requireActiveAppointment(appointmentId);
+        Client recipient = clientRepository
+                .findById(request.clientId())
+                .orElseThrow(() -> ApiException.notFound("Cliente não encontrada"));
+        applyRecipient(appointment, recipient);
+        appointmentRepository.save(appointment);
+        return toReminderResponse(appointment);
+    }
+
+    @Transactional
+    public AppointmentDtos.ReminderResponse resend(
+            UUID appointmentId, AppointmentDtos.ReminderResendRequest request) {
+        Appointment appointment = requireActiveAppointment(appointmentId);
+        if (!appointment.getStartAt().isAfter(LocalDateTime.now(clock))) {
+            throw ApiException.badRequest("Reenvio só é permitido antes do horário do agendamento");
+        }
+        if (request != null && request.clientId() != null) {
+            Client recipient = clientRepository
+                    .findById(request.clientId())
+                    .orElseThrow(() -> ApiException.notFound("Cliente não encontrada"));
+            applyRecipient(appointment, recipient);
+        }
+        send(appointment);
+        appointmentRepository.save(appointment);
+        return toReminderResponse(appointment);
+    }
+
+    private Appointment requireActiveAppointment(UUID appointmentId) {
+        Appointment appointment = appointmentRepository
+                .findById(appointmentId)
                 .orElseThrow(() -> ApiException.notFound("Agendamento não encontrado"));
         if (INACTIVE.contains(appointment.getStatus())) {
             throw ApiException.badRequest("Agendamento cancelado/no-show — lembrete não se aplica");
         }
-        if (!appointment.getStartAt().isAfter(LocalDateTime.now(clock))) {
-            throw ApiException.badRequest("Reenvio só é permitido antes do horário do agendamento");
+        return appointment;
+    }
+
+    private void applyRecipient(Appointment appointment, Client recipient) {
+        if (recipient.getId().equals(appointment.getClient().getId())) {
+            appointment.setReminderRecipient(null);
+        } else {
+            appointment.setReminderRecipient(recipient);
         }
-        send(appointment);
-        appointmentRepository.save(appointment);
-        return new AppointmentDtos.ReminderResponse(
-                appointment.getId(),
-                appointment.getClient().getName(),
-                appointment.getProcedure().getName(),
-                appointment.getStartAt(),
-                appointment.getReminderScheduledFor(),
-                reminderStatusLabel(appointment.getReminderStatus()),
-                appointment.getReminderError(),
-                appointment.getReminderSentAt() == null ? null : appointment.getReminderSentAt().toString());
     }
 
     private int rescheduleOpenReminders(ReminderSettings settings) {
@@ -216,13 +238,14 @@ public class ReminderService {
     }
 
     private void send(Appointment appointment) {
+        Client recipient = resolveRecipient(appointment);
         String whenPhrase = relativeDayPhrase(appointment.getStartAt());
-        String message = "Olá " + appointment.getClient().getName()
+        String message = "Olá " + recipient.getName()
                 + "! Lembrete da Estética Deichmann: seu horário de "
                 + appointment.getProcedure().getName()
                 + " " + whenPhrase + ", " + appointment.getStartAt().format(MSG_FMT) + ".";
         EvolutionWhatsAppClient.SendResult result =
-                whatsAppClient.sendText(appointment.getClient().getWhatsapp(), message);
+                whatsAppClient.sendText(recipient.getWhatsapp(), message);
         if (result.success()) {
             appointment.setReminderStatus(ReminderStatus.ENVIADO);
             appointment.setReminderSentAt(Instant.now());
@@ -231,6 +254,28 @@ public class ReminderService {
             appointment.setReminderStatus(ReminderStatus.FALHOU);
             appointment.setReminderError(result.error());
         }
+    }
+
+    static Client resolveRecipient(Appointment appointment) {
+        Client override = appointment.getReminderRecipient();
+        return override != null ? override : appointment.getClient();
+    }
+
+    private AppointmentDtos.ReminderResponse toReminderResponse(Appointment a) {
+        Client recipient = resolveRecipient(a);
+        return new AppointmentDtos.ReminderResponse(
+                a.getId(),
+                a.getClient().getId(),
+                a.getClient().getName(),
+                a.getProcedure().getName(),
+                a.getStartAt(),
+                a.getReminderScheduledFor(),
+                reminderStatusLabel(a.getReminderStatus()),
+                a.getReminderError(),
+                a.getReminderSentAt() == null ? null : a.getReminderSentAt().toString(),
+                recipient.getId(),
+                recipient.getName(),
+                recipient.getWhatsapp());
     }
 
     private String relativeDayPhrase(LocalDateTime appointmentStart) {
@@ -261,7 +306,7 @@ public class ReminderService {
 
     private ReminderStatus parseStatus(String statusFilter) {
         if (statusFilter == null || statusFilter.isBlank()) {
-            return ReminderStatus.FALHOU;
+            return ReminderStatus.PENDENTE;
         }
         String normalized = statusFilter.trim().toUpperCase(Locale.ROOT).replace('-', '_');
         if ("NA".equals(normalized) || "N/A".equals(normalized)) {
