@@ -87,6 +87,9 @@ public class AppointmentService {
         Professional professional = professionalService.requireProfessional();
         Client client = clientRepository.findById(request.clientId())
                 .orElseThrow(() -> ApiException.notFound("Cliente não encontrado"));
+        if (!client.isActive()) {
+            throw ApiException.badRequest("Cliente excluído");
+        }
         Procedure procedure = procedureRepository.findById(request.procedureId())
                 .orElseThrow(() -> ApiException.notFound("Procedimento não encontrado"));
         if (!procedure.isActive()) {
@@ -122,6 +125,9 @@ public class AppointmentService {
 
         Client client = clientRepository.findById(request.clientId())
                 .orElseThrow(() -> ApiException.notFound("Cliente não encontrado"));
+        if (!client.isActive()) {
+            throw ApiException.badRequest("Cliente excluído");
+        }
         Procedure procedure = procedureRepository.findById(request.procedureId())
                 .orElseThrow(() -> ApiException.notFound("Procedimento não encontrado"));
 
@@ -176,6 +182,26 @@ public class AppointmentService {
         appointment.setCancelReason(request == null ? null : blankToNull(request.reason()));
         reminderService.cancelReminder(appointment);
         return toResponse(appointmentRepository.save(appointment));
+    }
+
+    /** Cancels future booked appointments for a client (used when soft-deleting the client). */
+    @Transactional
+    public int cancelUpcomingForClient(UUID clientId, String reason) {
+        List<Appointment> upcoming =
+                appointmentRepository.findUpcomingByClient(clientId, LocalDateTime.now(), INACTIVE);
+        int cancelled = 0;
+        for (Appointment appointment : upcoming) {
+            if (appointment.getStatus() != AppointmentStatus.AGENDADO
+                    && appointment.getStatus() != AppointmentStatus.CONFIRMADO) {
+                continue;
+            }
+            appointment.setStatus(AppointmentStatus.CANCELADO);
+            appointment.setCancelReason(blankToNull(reason));
+            reminderService.cancelReminder(appointment);
+            appointmentRepository.save(appointment);
+            cancelled++;
+        }
+        return cancelled;
     }
 
     @Transactional

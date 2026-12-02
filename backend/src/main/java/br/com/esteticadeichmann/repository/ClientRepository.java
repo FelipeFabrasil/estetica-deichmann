@@ -14,17 +14,19 @@ public interface ClientRepository extends JpaRepository<Client, UUID> {
 
     @Query("""
             SELECT c FROM Client c
-            WHERE LOWER(c.name) LIKE LOWER(CONCAT('%', :q, '%'))
-               OR c.whatsapp LIKE CONCAT('%', :q, '%')
+            WHERE c.active = true
+              AND (LOWER(c.name) LIKE LOWER(CONCAT('%', :q, '%'))
+               OR c.whatsapp LIKE CONCAT('%', :q, '%'))
             ORDER BY c.name ASC
             """)
     List<Client> search(@Param("q") String q);
 
-    List<Client> findAllByOrderByNameAsc();
+    List<Client> findByActiveTrueOrderByNameAsc();
 
     @Query("""
             SELECT c FROM Client c
-            WHERE c.birthDate IS NOT NULL
+            WHERE c.active = true
+              AND c.birthDate IS NOT NULL
               AND month(c.birthDate) = :month
               AND day(c.birthDate) = :day
             ORDER BY c.name ASC

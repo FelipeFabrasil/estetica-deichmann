@@ -100,6 +100,9 @@ public class ClientPackageService {
         Client client = clientRepository
                 .findById(request.clientId())
                 .orElseThrow(() -> ApiException.badRequest("Cliente não encontrado"));
+        if (!client.isActive()) {
+            throw ApiException.badRequest("Cliente excluído");
+        }
         PackageTemplate template = packageTemplateService.find(request.packageTemplateId());
         if (!template.isActive()) {
             throw ApiException.badRequest("Pacote inativo — escolha outro modelo");
