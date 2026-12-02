@@ -47,11 +47,23 @@ public class ReminderController {
         return Map.of("count", reminderService.countFailedFuture());
     }
 
+    @GetMapping("/upcoming")
+    public List<AppointmentDtos.ReminderResponse> upcomingForClient(@RequestParam UUID clientId) {
+        return reminderService.listUpcomingForClient(clientId);
+    }
+
     @PutMapping("/{appointmentId}/recipient")
     public AppointmentDtos.ReminderResponse updateRecipient(
             @PathVariable UUID appointmentId,
             @Valid @RequestBody AppointmentDtos.ReminderRecipientUpdateRequest request) {
         return reminderService.updateRecipient(appointmentId, request);
+    }
+
+    @PutMapping("/{appointmentId}/schedule")
+    public AppointmentDtos.ReminderResponse updateSchedule(
+            @PathVariable UUID appointmentId,
+            @Valid @RequestBody AppointmentDtos.ReminderScheduleUpdateRequest request) {
+        return reminderService.updateSchedule(appointmentId, request);
     }
 
     @PostMapping("/{appointmentId}/resend")

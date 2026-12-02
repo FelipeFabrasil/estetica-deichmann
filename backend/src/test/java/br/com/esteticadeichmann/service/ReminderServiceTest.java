@@ -180,6 +180,50 @@ class ReminderServiceTest {
     }
 
     @Test
+    void updateSchedule_setsRecipientAndAbsoluteSendTime() {
+        Appointment appointment = appointment(LocalDateTime.of(2026, 12, 4, 15, 0));
+        when(appointmentRepository.findById(appointment.getId())).thenReturn(Optional.of(appointment));
+
+        Client other = new Client();
+        other.setId(UUID.randomUUID());
+        other.setName("Maria");
+        other.setWhatsapp("11888888888");
+        when(clientRepository.findById(other.getId())).thenReturn(Optional.of(other));
+
+        LocalDateTime sendAt = LocalDateTime.of(2026, 12, 3, 10, 30);
+        var response = service.updateSchedule(
+                appointment.getId(),
+                new br.com.esteticadeichmann.web.dto.AppointmentDtos.ReminderScheduleUpdateRequest(
+                        other.getId(), sendAt));
+
+        assertEquals(ReminderStatus.PENDENTE, appointment.getReminderStatus());
+        assertEquals(sendAt, appointment.getReminderScheduledFor());
+        assertEquals(true, appointment.isReminderManualSchedule());
+        assertEquals(other.getId(), appointment.getReminderRecipient().getId());
+        assertEquals("Maria", response.recipientClientName());
+        assertEquals(sendAt, response.reminderScheduledFor());
+        verify(appointmentRepository).save(appointment);
+    }
+
+    @Test
+    void updateSchedule_rejectsSendAtOrAfterAppointment() {
+        Appointment appointment = appointment(LocalDateTime.of(2026, 12, 4, 15, 0));
+        when(appointmentRepository.findById(appointment.getId())).thenReturn(Optional.of(appointment));
+        when(clientRepository.findById(appointment.getClient().getId()))
+                .thenReturn(Optional.of(appointment.getClient()));
+
+        try {
+            service.updateSchedule(
+                    appointment.getId(),
+                    new br.com.esteticadeichmann.web.dto.AppointmentDtos.ReminderScheduleUpdateRequest(
+                            appointment.getClient().getId(), LocalDateTime.of(2026, 12, 4, 15, 0)));
+            throw new AssertionError("expected bad request");
+        } catch (br.com.esteticadeichmann.web.ApiException ex) {
+            assertEquals(400, ex.getStatus().value());
+        }
+    }
+
+    @Test
     void reminderStatusLabel_na() {
         assertEquals("n/a", ReminderService.reminderStatusLabel(ReminderStatus.NA));
         assertEquals("pendente", ReminderService.reminderStatusLabel(ReminderStatus.PENDENTE));

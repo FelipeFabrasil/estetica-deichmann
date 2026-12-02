@@ -92,4 +92,8 @@ public final class AppointmentDtos {
     public record ReminderRecipientUpdateRequest(@NotNull UUID clientId) {}
 
     public record ReminderResendRequest(UUID clientId) {}
+
+    /** Absolute WhatsApp send: who receives + day/time (not relative to appointment). */
+    public record ReminderScheduleUpdateRequest(
+            @NotNull UUID clientId, @NotNull LocalDateTime scheduledFor) {}
 }
