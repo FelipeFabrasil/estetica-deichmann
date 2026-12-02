@@ -8,6 +8,10 @@ import br.com.esteticadeichmann.web.ApiException;
 import br.com.esteticadeichmann.web.dto.ProfessionalDtos;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,7 +34,13 @@ public class ProfessionalService {
     public ProfessionalDtos.ProfessionalResponse update(ProfessionalDtos.ProfessionalUpdateRequest request) {
         Professional professional = requireProfessional();
         professional.setName(request.name().trim());
-        professional.getWorkHours().clear();
+        // Update work hours in place. clear()+re-insert races Hibernate flush order against the
+        // unique (professional_id, day_of_week) constraint and 500s on PUT /api/professional.
+        Map<Integer, WorkHours> existingByDay = new HashMap<>();
+        for (WorkHours hours : professional.getWorkHours()) {
+            existingByDay.putIfAbsent(hours.getDayOfWeek(), hours);
+        }
+        Set<Integer> keepDays = new HashSet<>();
         if (request.workHours() != null) {
             for (ProfessionalDtos.WorkHoursDto dto : request.workHours()) {
                 if (dto.dayOfWeek() < 1 || dto.dayOfWeek() > 7) {
@@ -39,15 +49,22 @@ public class ProfessionalService {
                 if (dto.active() && dto.endTime().isBefore(dto.startTime())) {
                     throw ApiException.badRequest("Horário de término deve ser após o início");
                 }
-                WorkHours hours = new WorkHours();
-                hours.setProfessional(professional);
-                hours.setDayOfWeek(dto.dayOfWeek());
+                if (!keepDays.add(dto.dayOfWeek())) {
+                    throw ApiException.badRequest("Dia da semana duplicado: " + dto.dayOfWeek());
+                }
+                WorkHours hours = existingByDay.get(dto.dayOfWeek());
+                if (hours == null) {
+                    hours = new WorkHours();
+                    hours.setProfessional(professional);
+                    hours.setDayOfWeek(dto.dayOfWeek());
+                    professional.getWorkHours().add(hours);
+                }
                 hours.setStartTime(dto.startTime());
                 hours.setEndTime(dto.endTime());
                 hours.setActive(dto.active());
-                professional.getWorkHours().add(hours);
             }
         }
+        professional.getWorkHours().removeIf(h -> !keepDays.contains(h.getDayOfWeek()));
         return toResponse(professionalRepository.save(professional));
     }
 
