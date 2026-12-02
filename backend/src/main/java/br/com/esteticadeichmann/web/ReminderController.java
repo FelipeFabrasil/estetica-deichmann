@@ -23,7 +23,7 @@ public class ReminderController {
 
     @GetMapping
     public List<AppointmentDtos.ReminderResponse> list(
-            @RequestParam(required = false, defaultValue = "falhou") String status,
+            @RequestParam(required = false, defaultValue = "pendente") String status,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
         LocalDateTime fromDt = from == null ? null : from.atStartOfDay();
@@ -47,8 +47,17 @@ public class ReminderController {
         return Map.of("count", reminderService.countFailedFuture());
     }
 
+    @PutMapping("/{appointmentId}/recipient")
+    public AppointmentDtos.ReminderResponse updateRecipient(
+            @PathVariable UUID appointmentId,
+            @Valid @RequestBody AppointmentDtos.ReminderRecipientUpdateRequest request) {
+        return reminderService.updateRecipient(appointmentId, request);
+    }
+
     @PostMapping("/{appointmentId}/resend")
-    public AppointmentDtos.ReminderResponse resend(@PathVariable UUID appointmentId) {
-        return reminderService.resend(appointmentId);
+    public AppointmentDtos.ReminderResponse resend(
+            @PathVariable UUID appointmentId,
+            @RequestBody(required = false) AppointmentDtos.ReminderResendRequest request) {
+        return reminderService.resend(appointmentId, request);
     }
 }

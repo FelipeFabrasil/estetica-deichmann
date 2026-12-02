@@ -15,6 +15,7 @@ import br.com.esteticadeichmann.domain.Procedure;
 import br.com.esteticadeichmann.domain.ReminderSettings;
 import br.com.esteticadeichmann.domain.ReminderStatus;
 import br.com.esteticadeichmann.repository.AppointmentRepository;
+import br.com.esteticadeichmann.repository.ClientRepository;
 import br.com.esteticadeichmann.repository.ReminderSettingsRepository;
 import br.com.esteticadeichmann.whatsapp.EvolutionWhatsAppClient;
 import java.time.Clock;
@@ -34,6 +35,7 @@ class ReminderServiceTest {
 
     private AppointmentRepository appointmentRepository;
     private ReminderSettingsRepository reminderSettingsRepository;
+    private ClientRepository clientRepository;
     private EvolutionWhatsAppClient whatsAppClient;
     private Clock clock;
     private ReminderService service;
@@ -42,11 +44,16 @@ class ReminderServiceTest {
     void setUp() {
         appointmentRepository = mock(AppointmentRepository.class);
         reminderSettingsRepository = mock(ReminderSettingsRepository.class);
+        clientRepository = mock(ClientRepository.class);
         whatsAppClient = mock(EvolutionWhatsAppClient.class);
         // 2026-12-02 12:21 America/Sao_Paulo — Felipe's report window
         clock = Clock.fixed(Instant.parse("2026-12-02T15:21:00Z"), ZONE);
         service = new ReminderService(
-                appointmentRepository, reminderSettingsRepository, whatsAppClient, clock);
+                appointmentRepository,
+                reminderSettingsRepository,
+                clientRepository,
+                whatsAppClient,
+                clock);
     }
 
     @Test
@@ -101,6 +108,51 @@ class ReminderServiceTest {
     }
 
     @Test
+    void processDueReminders_usesRecipientOverride() {
+        Appointment appointment = appointment(LocalDateTime.of(2026, 12, 2, 13, 30));
+        appointment.setReminderStatus(ReminderStatus.PENDENTE);
+        appointment.setReminderScheduledFor(LocalDateTime.of(2026, 12, 2, 12, 20));
+
+        Client other = new Client();
+        other.setId(UUID.randomUUID());
+        other.setName("Maria");
+        other.setWhatsapp("11888888888");
+        appointment.setReminderRecipient(other);
+
+        when(appointmentRepository.findDueReminders(eq(LocalDateTime.of(2026, 12, 2, 12, 21)), any()))
+                .thenReturn(List.of(appointment));
+        when(whatsAppClient.sendText(any(), any())).thenReturn(EvolutionWhatsAppClient.SendResult.ok());
+
+        service.processDueReminders();
+
+        verify(whatsAppClient).sendText(eq("11888888888"), any());
+        assertEquals(ReminderStatus.ENVIADO, appointment.getReminderStatus());
+    }
+
+    @Test
+    void resend_persistsSelectedRecipient() {
+        Appointment appointment = appointment(LocalDateTime.of(2026, 12, 2, 13, 30));
+        appointment.setReminderStatus(ReminderStatus.FALHOU);
+        when(appointmentRepository.findById(appointment.getId())).thenReturn(Optional.of(appointment));
+
+        Client other = new Client();
+        other.setId(UUID.randomUUID());
+        other.setName("Maria");
+        other.setWhatsapp("11888888888");
+        when(clientRepository.findById(other.getId())).thenReturn(Optional.of(other));
+        when(whatsAppClient.sendText(any(), any())).thenReturn(EvolutionWhatsAppClient.SendResult.ok());
+
+        var response = service.resend(
+                appointment.getId(),
+                new br.com.esteticadeichmann.web.dto.AppointmentDtos.ReminderResendRequest(other.getId()));
+
+        assertEquals(other.getId(), appointment.getReminderRecipient().getId());
+        assertEquals("Maria", response.recipientClientName());
+        assertEquals("11888888888", response.recipientWhatsapp());
+        verify(whatsAppClient).sendText(eq("11888888888"), any());
+    }
+
+    @Test
     void reminderStatusLabel_na() {
         assertEquals("n/a", ReminderService.reminderStatusLabel(ReminderStatus.NA));
         assertEquals("pendente", ReminderService.reminderStatusLabel(ReminderStatus.PENDENTE));
@@ -119,6 +171,7 @@ class ReminderServiceTest {
         appointment.setStartAt(startAt);
         appointment.setStatus(AppointmentStatus.AGENDADO);
         Client client = new Client();
+        client.setId(UUID.randomUUID());
         client.setName("Aline");
         client.setWhatsapp("11999999999");
         appointment.setClient(client);

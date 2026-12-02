@@ -114,7 +114,17 @@ export function StatusPill({ status }: { status: string }) {
         ? "Pausado"
         : status === "concluido"
           ? "Concluído"
-          : status;
+          : status === "pendente"
+            ? "Pendente"
+            : status === "enviado"
+              ? "Enviado"
+              : status === "falhou"
+                ? "Falhou"
+                : status === "cancelado"
+                  ? "Cancelado"
+                  : status === "n/a"
+                    ? "n/a"
+                    : status;
   const tone =
     status === "falhou" || status === "cancelado" || status === "no-show" || status === "pausado"
       ? "bg-rose-100 text-rose-800"
