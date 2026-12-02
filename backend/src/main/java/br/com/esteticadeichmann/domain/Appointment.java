@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.UUID;
+import org.hibernate.annotations.ColumnDefault;
 
 @Entity
 @Table(name = "appointments")
@@ -72,8 +73,13 @@ public class Appointment {
     /**
      * When true, {@code reminderScheduledFor} was set explicitly on /lembretes and must not be
      * overwritten by the clinic-wide days-before policy.
+     *
+     * <p>Must ship a DB DEFAULT: Hibernate {@code ddl-auto: update} adds this column on existing
+     * Postgres volumes; {@code NOT NULL} without DEFAULT fails when {@code appointments} already
+     * has rows (prod 500 after #40 — column never created → every appointment SELECT breaks).
      */
     @Column(nullable = false)
+    @ColumnDefault("false")
     private boolean reminderManualSchedule = false;
 
     @Column(nullable = false, updatable = false)
