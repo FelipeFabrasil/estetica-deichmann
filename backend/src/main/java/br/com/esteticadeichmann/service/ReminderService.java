@@ -122,7 +122,10 @@ public class ReminderService {
     @Transactional(readOnly = true)
     public List<AppointmentDtos.ReminderResponse> list(String statusFilter, LocalDateTime from, LocalDateTime to) {
         ReminderStatus status = parseStatus(statusFilter);
-        return appointmentRepository.findReminders(status, from, to).stream()
+        // Always bind concrete timestamps — see AppointmentRepository.findReminders.
+        LocalDateTime fromDt = from != null ? from : LocalDateTime.of(1970, 1, 1, 0, 0);
+        LocalDateTime toDt = to != null ? to : LocalDateTime.of(2099, 12, 31, 23, 59, 59);
+        return appointmentRepository.findReminders(status, fromDt, toDt).stream()
                 .map(this::toReminderResponse)
                 .toList();
     }

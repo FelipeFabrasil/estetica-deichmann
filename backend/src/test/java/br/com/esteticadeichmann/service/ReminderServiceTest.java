@@ -153,6 +153,33 @@ class ReminderServiceTest {
     }
 
     @Test
+    void list_defaultsNullDateBoundsToConcreteTimestamps() {
+        Appointment appointment = appointment(LocalDateTime.of(2026, 12, 3, 10, 0));
+        when(appointmentRepository.findReminders(
+                        eq(ReminderStatus.PENDENTE),
+                        eq(LocalDateTime.of(1970, 1, 1, 0, 0)),
+                        eq(LocalDateTime.of(2099, 12, 31, 23, 59, 59))))
+                .thenReturn(List.of(appointment));
+
+        var result = service.list("pendente", null, null);
+
+        assertEquals(1, result.size());
+        assertEquals(appointment.getId(), result.get(0).appointmentId());
+        assertEquals(appointment.getClient().getId(), result.get(0).recipientClientId());
+    }
+
+    @Test
+    void list_passesExplicitDateBounds() {
+        LocalDateTime from = LocalDateTime.of(2026, 12, 2, 0, 0);
+        LocalDateTime to = LocalDateTime.of(2026, 12, 9, 23, 59, 59);
+        when(appointmentRepository.findReminders(eq(ReminderStatus.PENDENTE), eq(from), eq(to)))
+                .thenReturn(List.of());
+
+        assertEquals(0, service.list("pendente", from, to).size());
+        verify(appointmentRepository).findReminders(ReminderStatus.PENDENTE, from, to);
+    }
+
+    @Test
     void reminderStatusLabel_na() {
         assertEquals("n/a", ReminderService.reminderStatusLabel(ReminderStatus.NA));
         assertEquals("pendente", ReminderService.reminderStatusLabel(ReminderStatus.PENDENTE));
