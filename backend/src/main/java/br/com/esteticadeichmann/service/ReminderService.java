@@ -94,9 +94,25 @@ public class ReminderService {
 
     public void rescheduleReminder(Appointment appointment) {
         ReminderSettings settings = requireSettings();
+        LocalDateTime now = LocalDateTime.now(clock);
+        if (appointment.isReminderManualSchedule()) {
+            LocalDateTime manual = appointment.getReminderScheduledFor();
+            if (manual != null
+                    && manual.isBefore(appointment.getStartAt())
+                    && appointment.getStartAt().isAfter(now)) {
+                if (appointment.getReminderStatus() == ReminderStatus.ENVIADO) {
+                    // Keep sent history unless the appointment moved enough to need another ping.
+                    return;
+                }
+                appointment.setReminderStatus(ReminderStatus.PENDENTE);
+                appointment.setReminderError(null);
+                return;
+            }
+            // Manual slot no longer valid against the new appointment time — fall back to policy.
+            appointment.setReminderManualSchedule(false);
+        }
         if (appointment.getReminderStatus() == ReminderStatus.ENVIADO) {
             LocalDateTime scheduledFor = computeScheduledFor(appointment.getStartAt(), settings);
-            LocalDateTime now = LocalDateTime.now(clock);
             // Already sent: only reopen if the new send window is still in the future.
             if (scheduledFor != null
                     && scheduledFor.isAfter(now)
@@ -160,6 +176,45 @@ public class ReminderService {
         return toReminderResponse(appointment);
     }
 
+    /**
+     * Sets who receives the WhatsApp and the absolute day/time to send it.
+     * Marks the schedule as manual so clinic-wide days-before policy won't overwrite it.
+     */
+    @Transactional
+    public AppointmentDtos.ReminderResponse updateSchedule(
+            UUID appointmentId, AppointmentDtos.ReminderScheduleUpdateRequest request) {
+        Appointment appointment = requireActiveAppointment(appointmentId);
+        LocalDateTime now = LocalDateTime.now(clock);
+        if (!appointment.getStartAt().isAfter(now)) {
+            throw ApiException.badRequest("Só é possível agendar envio antes do horário do agendamento");
+        }
+        LocalDateTime scheduledFor = request.scheduledFor().withSecond(0).withNano(0);
+        if (!scheduledFor.isBefore(appointment.getStartAt())) {
+            throw ApiException.badRequest("O envio precisa ser antes do horário do agendamento");
+        }
+        Client recipient = clientRepository
+                .findById(request.clientId())
+                .orElseThrow(() -> ApiException.notFound("Cliente não encontrada"));
+        applyRecipient(appointment, recipient);
+        appointment.setReminderScheduledFor(scheduledFor);
+        appointment.setReminderStatus(ReminderStatus.PENDENTE);
+        appointment.setReminderManualSchedule(true);
+        appointment.setReminderError(null);
+        appointment.setReminderSentAt(null);
+        appointmentRepository.save(appointment);
+        return toReminderResponse(appointment);
+    }
+
+    @Transactional(readOnly = true)
+    public List<AppointmentDtos.ReminderResponse> listUpcomingForClient(UUID clientId) {
+        clientRepository.findById(clientId).orElseThrow(() -> ApiException.notFound("Cliente não encontrada"));
+        return appointmentRepository
+                .findUpcomingByClient(clientId, LocalDateTime.now(clock), INACTIVE)
+                .stream()
+                .map(this::toReminderResponse)
+                .toList();
+    }
+
     @Transactional
     public AppointmentDtos.ReminderResponse resend(
             UUID appointmentId, AppointmentDtos.ReminderResendRequest request) {
@@ -215,11 +270,13 @@ public class ReminderService {
         if (scheduledFor == null || !appointment.getStartAt().isAfter(now)) {
             appointment.setReminderStatus(ReminderStatus.NA);
             appointment.setReminderScheduledFor(null);
+            appointment.setReminderManualSchedule(false);
             appointment.setReminderError(null);
             return;
         }
         appointment.setReminderStatus(ReminderStatus.PENDENTE);
         appointment.setReminderScheduledFor(scheduledFor);
+        appointment.setReminderManualSchedule(false);
         appointment.setReminderError(null);
         appointment.setReminderSentAt(null);
     }

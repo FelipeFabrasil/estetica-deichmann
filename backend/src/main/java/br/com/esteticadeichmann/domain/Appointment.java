@@ -69,6 +69,13 @@ public class Appointment {
     @JoinColumn(name = "reminder_recipient_client_id")
     private Client reminderRecipient;
 
+    /**
+     * When true, {@code reminderScheduledFor} was set explicitly on /lembretes and must not be
+     * overwritten by the clinic-wide days-before policy.
+     */
+    @Column(nullable = false)
+    private boolean reminderManualSchedule = false;
+
     @Column(nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
@@ -214,6 +221,14 @@ public class Appointment {
 
     public void setReminderRecipient(Client reminderRecipient) {
         this.reminderRecipient = reminderRecipient;
+    }
+
+    public boolean isReminderManualSchedule() {
+        return reminderManualSchedule;
+    }
+
+    public void setReminderManualSchedule(boolean reminderManualSchedule) {
+        this.reminderManualSchedule = reminderManualSchedule;
     }
 
     public Instant getCreatedAt() {

@@ -12,7 +12,14 @@ import type {
   ReminderSettings,
   ReminderStatus,
 } from "@/lib/types";
-import { addDays, formatDateShort, formatTime, parseLocal, toInputDate } from "@/lib/format";
+import {
+  addDays,
+  formatDateShort,
+  formatTime,
+  parseLocal,
+  toInputDate,
+  toInputTime,
+} from "@/lib/format";
 import {
   Alert,
   Button,
@@ -53,6 +60,30 @@ function formatSendTime(value: string | undefined | null): string {
   return value.slice(0, 5);
 }
 
+function clientLabel(client: Client) {
+  return `${client.name} · ${client.whatsapp}`;
+}
+
+function defaultSendParts(appointmentStartIso?: string | null, scheduledIso?: string | null) {
+  if (scheduledIso) {
+    const scheduled = parseLocal(scheduledIso);
+    return { date: toInputDate(scheduled), time: toInputTime(scheduled) };
+  }
+  if (appointmentStartIso) {
+    const start = parseLocal(appointmentStartIso);
+    const suggestion = addDays(start, -1);
+    suggestion.setHours(9, 0, 0, 0);
+    return { date: toInputDate(suggestion), time: "09:00" };
+  }
+  const tomorrow = addDays(new Date(), 1);
+  tomorrow.setHours(9, 0, 0, 0);
+  return { date: toInputDate(tomorrow), time: "09:00" };
+}
+
+function toScheduledFor(date: string, time: string): string {
+  return `${date}T${time.length === 5 ? `${time}:00` : time}`;
+}
+
 export default function LembretesPage() {
   const search = useSearchParams();
   const initialTab = (search.get("tab") === "aniversarios" ? "aniversarios" : "agendamentos") as Tab;
@@ -62,7 +93,7 @@ export default function LembretesPage() {
     <div className="animate-fade">
       <PageHeader
         title="Lembretes WhatsApp"
-        subtitle="Agendamentos e aniversários — fila operacional"
+        subtitle="Escolha a cliente, o dia e o horário do envio — e acompanhe a fila"
       />
       <div className="mb-6 flex flex-wrap gap-2">
         <button
@@ -93,7 +124,190 @@ export default function LembretesPage() {
   );
 }
 
+function ScheduleReminderForm({
+  clients,
+  onSaved,
+}: {
+  clients: Client[];
+  onSaved?: () => void;
+}) {
+  const [clientId, setClientId] = useState("");
+  const [appointmentId, setAppointmentId] = useState("");
+  const [upcoming, setUpcoming] = useState<ReminderItem[]>([]);
+  const [sendDate, setSendDate] = useState("");
+  const [sendTime, setSendTime] = useState("09:00");
+  const [loadingUpcoming, setLoadingUpcoming] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!clientId) {
+      setUpcoming([]);
+      setAppointmentId("");
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      setLoadingUpcoming(true);
+      setError(null);
+      try {
+        const list = await api<ReminderItem[]>(
+          `/api/reminders/upcoming?clientId=${encodeURIComponent(clientId)}`,
+        );
+        if (cancelled) return;
+        setUpcoming(list);
+        const first = list[0];
+        setAppointmentId(first?.appointmentId ?? "");
+        const parts = defaultSendParts(first?.appointmentStartAt, first?.reminderScheduledFor);
+        setSendDate(parts.date);
+        setSendTime(parts.time);
+      } catch (err) {
+        if (!cancelled) setError((err as ApiError).message || "Falha ao carregar agendamentos");
+      } finally {
+        if (!cancelled) setLoadingUpcoming(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [clientId]);
+
+  useEffect(() => {
+    const selected = upcoming.find((item) => item.appointmentId === appointmentId);
+    if (!selected) return;
+    const parts = defaultSendParts(selected.appointmentStartAt, selected.reminderScheduledFor);
+    setSendDate(parts.date);
+    setSendTime(parts.time);
+  }, [appointmentId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function save() {
+    if (!clientId || !appointmentId || !sendDate || !sendTime) return;
+    setSaving(true);
+    setError(null);
+    setInfo(null);
+    try {
+      const updated = await api<ReminderItem>(`/api/reminders/${appointmentId}/schedule`, {
+        method: "PUT",
+        body: JSON.stringify({
+          clientId,
+          scheduledFor: toScheduledFor(sendDate, sendTime),
+        }),
+      });
+      const when = updated.reminderScheduledFor
+        ? `${formatDateShort(parseLocal(updated.reminderScheduledFor))} ${formatTime(parseLocal(updated.reminderScheduledFor))}`
+        : `${sendDate} ${sendTime}`;
+      setInfo(
+        `Envio agendado para ${updated.recipientClientName} (${updated.recipientWhatsapp}) em ${when}`,
+      );
+      onSaved?.();
+    } catch (err) {
+      setError((err as ApiError).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const selectedClient = clients.find((c) => c.id === clientId) ?? null;
+  const canSave = Boolean(clientId && appointmentId && sendDate && sendTime) && !saving;
+
+  return (
+    <div className={`${cardClass} mb-6 space-y-4`}>
+      <div>
+        <h2 className="font-display text-xl text-[var(--ink)]">Agendar envio</h2>
+        <p className="mt-1 text-sm text-[var(--muted)]">
+          Escolha quem recebe o WhatsApp e o dia e horário exatos do envio.
+        </p>
+      </div>
+
+      <Field label="Cliente" hint="Quem vai receber a mensagem no WhatsApp.">
+        <select
+          className={inputClass}
+          value={clientId}
+          onChange={(e) => setClientId(e.target.value)}
+        >
+          <option value="">Selecione a cliente…</option>
+          {clients.map((c) => (
+            <option key={c.id} value={c.id}>
+              {clientLabel(c)}
+            </option>
+          ))}
+        </select>
+      </Field>
+
+      {selectedClient ? (
+        <p className="text-sm text-[var(--ink)]">
+          Número: <span className="font-medium">{selectedClient.whatsapp}</span>
+        </p>
+      ) : null}
+
+      {clientId ? (
+        <Field
+          label="Agendamento"
+          hint="O lembrete continua ligado a um horário da agenda — sem criar entidade separada."
+        >
+          {loadingUpcoming ? (
+            <p className="text-base text-[var(--muted)]">Carregando agendamentos…</p>
+          ) : upcoming.length === 0 ? (
+            <p className="text-base text-[var(--muted)]">
+              Nenhuma consulta futura para esta cliente.{" "}
+              <Link href="/agenda/novo" className="text-[var(--accent)] underline">
+                Abrir novo agendamento
+              </Link>
+            </p>
+          ) : (
+            <select
+              className={inputClass}
+              value={appointmentId}
+              onChange={(e) => setAppointmentId(e.target.value)}
+            >
+              {upcoming.map((item) => {
+                const start = parseLocal(item.appointmentStartAt);
+                return (
+                  <option key={item.appointmentId} value={item.appointmentId}>
+                    {item.procedureName} · {formatDateShort(start)} {formatTime(start)}
+                  </option>
+                );
+              })}
+            </select>
+          )}
+        </Field>
+      ) : null}
+
+      {appointmentId ? (
+        <div className="flex flex-wrap gap-4">
+          <Field label="Dia do envio">
+            <input
+              className={inputClass + " w-auto"}
+              type="date"
+              value={sendDate}
+              onChange={(e) => setSendDate(e.target.value)}
+            />
+          </Field>
+          <Field label="Horário do envio">
+            <input
+              className={inputClass + " w-auto"}
+              type="time"
+              value={sendTime}
+              onChange={(e) => setSendTime(e.target.value)}
+            />
+          </Field>
+        </div>
+      ) : null}
+
+      <div className="flex flex-wrap gap-2.5">
+        <Button disabled={!canSave} onClick={save}>
+          {saving ? "Salvando…" : "Agendar envio"}
+        </Button>
+      </div>
+      {error ? <Alert tone="error">{error}</Alert> : null}
+      {info ? <Alert tone="ok">{info}</Alert> : null}
+    </div>
+  );
+}
+
 function AppointmentReminderSettings({ onSaved }: { onSaved?: () => void }) {
+  const [open, setOpen] = useState(false);
   const [daysBefore, setDaysBefore] = useState(1);
   const [sendTime, setSendTime] = useState("09:00");
   const [loading, setLoading] = useState(true);
@@ -139,8 +353,8 @@ function AppointmentReminderSettings({ onSaved }: { onSaved?: () => void }) {
       const n = updated.rescheduledCount ?? 0;
       setInfo(
         n === 0
-          ? "Preferência salva — nenhum lembrete pendente para recalcular"
-          : `Preferência salva — ${n} lembrete(s) pendente(s) recalculado(s)`,
+          ? "Padrão salvo — nenhum lembrete automático recalculado"
+          : `Padrão salvo — ${n} lembrete(s) automático(s) recalculado(s)`,
       );
       onSaved?.();
     } catch (err) {
@@ -151,52 +365,63 @@ function AppointmentReminderSettings({ onSaved }: { onSaved?: () => void }) {
   }
 
   return (
-    <div className={`${cardClass} mb-6 space-y-4`}>
-      <div>
-        <h2 className="font-display text-xl text-[var(--ink)]">Quando enviar</h2>
-        <p className="mt-1 text-sm text-[var(--muted)]">
-          Escolha o dia e o horário do aviso em relação ao agendamento.
-        </p>
-      </div>
-      {loading ? (
-        <p className="text-base text-[var(--muted)]">Carregando…</p>
-      ) : (
-        <div className="flex flex-wrap gap-4">
-          <Field
-            label="Dia"
-            hint={'"No mesmo dia do horário agendado" para aviso na manhã do dia do horário'}
-          >
-            <select
-              className={inputClass + " w-auto min-w-[16rem]"}
-              value={daysBefore}
-              onChange={(e) => setDaysBefore(Number(e.target.value))}
-            >
-              {DAY_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Horário do aviso">
-            <input
-              className={inputClass + " w-auto"}
-              type="time"
-              value={sendTime}
-              onChange={(e) => setSendTime(e.target.value)}
-            />
-          </Field>
+    <div className={`${cardClass} mb-6 space-y-3`}>
+      <button
+        type="button"
+        className="flex w-full items-start justify-between gap-3 text-left"
+        onClick={() => setOpen((v) => !v)}
+      >
+        <div>
+          <h2 className="font-display text-xl text-[var(--ink)]">Padrão automático</h2>
+          <p className="mt-1 text-sm text-[var(--muted)]">
+            Usado em novos agendamentos quando você não define dia e horário manuais.
+          </p>
         </div>
-      )}
-      <div className="flex flex-wrap gap-2.5">
-        <Button disabled={loading || saving || !sendTime} onClick={save}>
-          {saving ? "Salvando…" : "Salvar preferência"}
-        </Button>
-      </div>
-      {error ? <Alert tone="error">{error}</Alert> : null}
-      {info ? <Alert tone="ok">{info}</Alert> : null}
-      {updatedAt ? (
-        <p className="text-sm text-[var(--muted)]">Atualizado em {updatedAt}</p>
+        <span className="shrink-0 text-sm text-[var(--accent)]">{open ? "Ocultar" : "Mostrar"}</span>
+      </button>
+      {open ? (
+        <>
+          {loading ? (
+            <p className="text-base text-[var(--muted)]">Carregando…</p>
+          ) : (
+            <div className="flex flex-wrap gap-4">
+              <Field
+                label="Dia"
+                hint={'"No mesmo dia do horário agendado" para aviso na manhã do dia do horário'}
+              >
+                <select
+                  className={inputClass + " w-auto min-w-[16rem]"}
+                  value={daysBefore}
+                  onChange={(e) => setDaysBefore(Number(e.target.value))}
+                >
+                  {DAY_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Horário do aviso">
+                <input
+                  className={inputClass + " w-auto"}
+                  type="time"
+                  value={sendTime}
+                  onChange={(e) => setSendTime(e.target.value)}
+                />
+              </Field>
+            </div>
+          )}
+          <div className="flex flex-wrap gap-2.5">
+            <Button disabled={loading || saving || !sendTime} onClick={save}>
+              {saving ? "Salvando…" : "Salvar padrão"}
+            </Button>
+          </div>
+          {error ? <Alert tone="error">{error}</Alert> : null}
+          {info ? <Alert tone="ok">{info}</Alert> : null}
+          {updatedAt ? (
+            <p className="text-sm text-[var(--muted)]">Atualizado em {updatedAt}</p>
+          ) : null}
+        </>
       ) : null}
     </div>
   );
@@ -213,6 +438,8 @@ function AppointmentReminders() {
   const [items, setItems] = useState<ReminderItem[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
   const [recipientDraft, setRecipientDraft] = useState<Record<string, string>>({});
+  const [sendDateDraft, setSendDateDraft] = useState<Record<string, string>>({});
+  const [sendTimeDraft, setSendTimeDraft] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
@@ -239,6 +466,22 @@ function AppointmentReminders() {
         }
         return next;
       });
+      setSendDateDraft((prev) => {
+        const next = { ...prev };
+        for (const item of list) {
+          const parts = defaultSendParts(item.appointmentStartAt, item.reminderScheduledFor);
+          next[item.appointmentId] = parts.date;
+        }
+        return next;
+      });
+      setSendTimeDraft((prev) => {
+        const next = { ...prev };
+        for (const item of list) {
+          const parts = defaultSendParts(item.appointmentStartAt, item.reminderScheduledFor);
+          next[item.appointmentId] = parts.time;
+        }
+        return next;
+      });
     } catch {
       setError("Falha ao consultar lembretes");
     } finally {
@@ -250,32 +493,51 @@ function AppointmentReminders() {
     load();
   }, [status, from, to, reloadToken]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  function clientLabel(client: Client) {
-    return `${client.name} · ${client.whatsapp}`;
-  }
-
   function selectedClient(appointmentId: string, fallbackId: string) {
     const id = recipientDraft[appointmentId] || fallbackId;
     return clients.find((c) => c.id === id) ?? null;
   }
 
-  async function saveRecipient(item: ReminderItem) {
+  function scheduleDirty(item: ReminderItem) {
+    const draftId = recipientDraft[item.appointmentId] || item.recipientClientId;
+    const draftDate = sendDateDraft[item.appointmentId] || "";
+    const draftTime = sendTimeDraft[item.appointmentId] || "";
+    const current = defaultSendParts(item.appointmentStartAt, item.reminderScheduledFor);
+    const recipientChanged = draftId !== item.recipientClientId;
+    const scheduleChanged = draftDate !== current.date || draftTime !== current.time;
+    return recipientChanged || scheduleChanged;
+  }
+
+  async function saveSchedule(item: ReminderItem) {
     const clientId = recipientDraft[item.appointmentId] || item.recipientClientId;
-    if (clientId === item.recipientClientId) {
-      setInfo("Destinatária já está selecionada");
+    const date = sendDateDraft[item.appointmentId];
+    const time = sendTimeDraft[item.appointmentId];
+    if (!date || !time) {
+      setError("Informe o dia e o horário do envio");
       return;
     }
     setBusyId(item.appointmentId);
     setError(null);
     setInfo(null);
     try {
-      const updated = await api<ReminderItem>(`/api/reminders/${item.appointmentId}/recipient`, {
+      const updated = await api<ReminderItem>(`/api/reminders/${item.appointmentId}/schedule`, {
         method: "PUT",
-        body: JSON.stringify({ clientId }),
+        body: JSON.stringify({
+          clientId,
+          scheduledFor: toScheduledFor(date, time),
+        }),
       });
       setItems((prev) => prev.map((row) => (row.appointmentId === updated.appointmentId ? updated : row)));
       setRecipientDraft((prev) => ({ ...prev, [updated.appointmentId]: updated.recipientClientId }));
-      setInfo(`WhatsApp vai para ${updated.recipientClientName} (${updated.recipientWhatsapp})`);
+      const parts = defaultSendParts(updated.appointmentStartAt, updated.reminderScheduledFor);
+      setSendDateDraft((prev) => ({ ...prev, [updated.appointmentId]: parts.date }));
+      setSendTimeDraft((prev) => ({ ...prev, [updated.appointmentId]: parts.time }));
+      const when = updated.reminderScheduledFor
+        ? `${formatDateShort(parseLocal(updated.reminderScheduledFor))} ${formatTime(parseLocal(updated.reminderScheduledFor))}`
+        : `${date} ${time}`;
+      setInfo(
+        `Envio para ${updated.recipientClientName} (${updated.recipientWhatsapp}) em ${when}`,
+      );
     } catch (err) {
       setError((err as ApiError).message);
     } finally {
@@ -304,9 +566,11 @@ function AppointmentReminders() {
 
   const canResend =
     status === "falhou" || status === "pendente" || status === "n/a" || status === "enviado";
+  const canEditSchedule = status !== "cancelado";
 
   return (
     <>
+      <ScheduleReminderForm clients={clients} onSaved={() => setReloadToken((n) => n + 1)} />
       <AppointmentReminderSettings onSaved={() => setReloadToken((n) => n + 1)} />
 
       <section className="mb-4">
@@ -376,15 +640,14 @@ function AppointmentReminders() {
         <ul className="space-y-4">
           {items.map((item) => {
             const start = parseLocal(item.appointmentStartAt);
-            const scheduled = item.reminderScheduledFor
-              ? parseLocal(item.reminderScheduledFor)
-              : null;
             const draftId = recipientDraft[item.appointmentId] || item.recipientClientId;
             const recipientFromList = selectedClient(item.appointmentId, item.recipientClientId);
             const recipientWhatsapp =
               recipientFromList?.whatsapp ||
               (draftId === item.recipientClientId ? item.recipientWhatsapp : null);
-            const recipientDirty = draftId !== item.recipientClientId;
+            const draftDate = sendDateDraft[item.appointmentId] || "";
+            const draftTime = sendTimeDraft[item.appointmentId] || "";
+            const dirty = scheduleDirty(item);
             const busy = busyId === item.appointmentId;
 
             return (
@@ -408,6 +671,7 @@ function AppointmentReminders() {
                     <select
                       className={inputClass}
                       value={draftId}
+                      disabled={!canEditSchedule}
                       onChange={(e) =>
                         setRecipientDraft((prev) => ({
                           ...prev,
@@ -442,37 +706,69 @@ function AppointmentReminders() {
                   ) : null}
                 </div>
 
-                <dl className="mt-4 grid gap-2 text-base text-[var(--muted)] sm:grid-cols-2">
-                  <div>
-                    <dt className="text-sm">Horário do agendamento</dt>
-                    <dd className="text-[var(--ink)]">
-                      {formatDateShort(start)} {formatTime(start)}
-                    </dd>
+                {canEditSchedule ? (
+                  <div className="mt-4 flex flex-wrap gap-4">
+                    <Field label="Dia do envio">
+                      <input
+                        className={inputClass + " w-auto"}
+                        type="date"
+                        value={draftDate}
+                        onChange={(e) =>
+                          setSendDateDraft((prev) => ({
+                            ...prev,
+                            [item.appointmentId]: e.target.value,
+                          }))
+                        }
+                      />
+                    </Field>
+                    <Field label="Horário do envio">
+                      <input
+                        className={inputClass + " w-auto"}
+                        type="time"
+                        value={draftTime}
+                        onChange={(e) =>
+                          setSendTimeDraft((prev) => ({
+                            ...prev,
+                            [item.appointmentId]: e.target.value,
+                          }))
+                        }
+                      />
+                    </Field>
                   </div>
-                  <div>
-                    <dt className="text-sm">
-                      {item.reminderStatus === "enviado" ? "Enviado em" : "Envio previsto"}
-                    </dt>
-                    <dd className="text-[var(--ink)]">
-                      {item.reminderStatus === "enviado" && item.reminderSentAt
-                        ? formatDateShort(new Date(item.reminderSentAt)) +
-                          " " +
-                          formatTime(new Date(item.reminderSentAt))
-                        : scheduled
-                          ? `${formatDateShort(scheduled)} ${formatTime(scheduled)}`
+                ) : (
+                  <dl className="mt-4 grid gap-2 text-base text-[var(--muted)] sm:grid-cols-2">
+                    <div>
+                      <dt className="text-sm">Horário do agendamento</dt>
+                      <dd className="text-[var(--ink)]">
+                        {formatDateShort(start)} {formatTime(start)}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-sm">Envio previsto</dt>
+                      <dd className="text-[var(--ink)]">
+                        {item.reminderScheduledFor
+                          ? `${formatDateShort(parseLocal(item.reminderScheduledFor))} ${formatTime(parseLocal(item.reminderScheduledFor))}`
                           : "—"}
-                    </dd>
-                  </div>
-                </dl>
+                      </dd>
+                    </div>
+                  </dl>
+                )}
+
+                {item.reminderStatus === "enviado" && item.reminderSentAt ? (
+                  <p className="mt-2 text-sm text-[var(--muted)]">
+                    Enviado em {formatDateShort(new Date(item.reminderSentAt))}{" "}
+                    {formatTime(new Date(item.reminderSentAt))}
+                  </p>
+                ) : null}
 
                 {item.reminderError ? (
                   <p className="mt-2 text-sm text-[var(--muted)]">Nota: {item.reminderError}</p>
                 ) : null}
 
                 <div className="mt-4 flex flex-wrap gap-2.5">
-                  {recipientDirty ? (
-                    <Button variant="secondary" disabled={busy} onClick={() => saveRecipient(item)}>
-                      {busy ? "Salvando…" : "Salvar destinatária"}
+                  {canEditSchedule && dirty ? (
+                    <Button variant="secondary" disabled={busy} onClick={() => saveSchedule(item)}>
+                      {busy ? "Salvando…" : "Salvar envio"}
                     </Button>
                   ) : null}
                   {canResend ? (

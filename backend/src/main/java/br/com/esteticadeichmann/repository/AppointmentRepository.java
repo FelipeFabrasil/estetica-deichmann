@@ -115,11 +115,28 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID> 
             WHERE a.startAt > :now
               AND a.status NOT IN :excluded
               AND a.reminderStatus IN :statuses
+              AND a.reminderManualSchedule = false
             """)
     List<Appointment> findForReminderReschedule(
             @Param("now") LocalDateTime now,
             @Param("excluded") List<AppointmentStatus> excluded,
             @Param("statuses") List<ReminderStatus> statuses);
+
+    @Query("""
+            SELECT a FROM Appointment a
+            JOIN FETCH a.client
+            JOIN FETCH a.procedure
+            JOIN FETCH a.professional
+            LEFT JOIN FETCH a.reminderRecipient
+            WHERE a.client.id = :clientId
+              AND a.startAt > :now
+              AND a.status NOT IN :excluded
+            ORDER BY a.startAt ASC
+            """)
+    List<Appointment> findUpcomingByClient(
+            @Param("clientId") UUID clientId,
+            @Param("now") LocalDateTime now,
+            @Param("excluded") List<AppointmentStatus> excluded);
 
     long countByProcedureId(UUID procedureId);
 }
