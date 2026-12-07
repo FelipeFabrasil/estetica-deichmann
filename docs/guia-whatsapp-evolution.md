@@ -90,7 +90,7 @@ A resposta traz o QR em `qrcode.base64` (ou similar). Se a instância já existi
 
 ## 3. Conectar o WhatsApp da clínica (QR)
 
-Pelo app (recomendado): em **Lembretes** → card **WhatsApp**, Carol clica **Conectar**, escaneia o QR e acompanha o status (conectado / aguardando QR / desconectado). **Desconectar** faz logout da instância (com confirmação). A API key da Evolution nunca vai ao browser — o Spring chama a Evolution server-side (`GET /api/whatsapp/status`, `POST /api/whatsapp/connect`, `POST /api/whatsapp/logout`). Se a instância (`EVOLUTION_INSTANCE`) não existir, o backend cria com `qrcode: true` e `integration: WHATSAPP-BAILEYS` e usa o QR da resposta de create quando vier. Falhas da Evolution voltam como JSON `message` com HTTP 400/502 (não 500 genérico).
+Pelo app (recomendado): em **Lembretes** → card **WhatsApp**, Carol conecta por **QR** ou por **código de pareamento** (informa o número; Evolution `GET /instance/connect/{instance}?number=…` devolve `pairingCode`). Instrução no app: WhatsApp → Aparelhos conectados → Conectar com número de telefone. **Desconectar** fica disponível com sessão ativa ou QR/código pendente (com confirmação) e volta o card ao estado inicial. A API key nunca vai ao browser (`GET /api/whatsapp/status`, `POST /api/whatsapp/connect` com body opcional `{ "number": "5511…" }`, `POST /api/whatsapp/logout`). Se a instância não existir, o backend cria com `qrcode: true` + `WHATSAPP-BAILEYS`. Falhas → JSON `message` 400/502.
 
 Pelo terminal (alternativa):
 

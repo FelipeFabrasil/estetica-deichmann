@@ -33,10 +33,10 @@ public class WhatsAppConnectionService {
             ConnectionStatus status = mapState(snapshot.state(), snapshot.exists());
             String message = switch (status) {
                 case conectado -> "WhatsApp conectado e pronto para enviar mensagens.";
-                case aguardando_qr -> "Aguardando leitura do QR no celular.";
+                case aguardando_qr -> "Aguardando pareamento no celular (QR ou código).";
                 case desconectado -> snapshot.exists()
-                        ? "WhatsApp desconectado. Clique em Conectar para gerar o QR."
-                        : "Instância ainda não criada. Clique em Conectar para preparar o QR.";
+                        ? "WhatsApp desconectado. Conecte com QR ou código de pareamento."
+                        : "Instância ainda não criada. Conecte com QR ou código de pareamento.";
                 case nao_configurado -> "WhatsApp não configurado.";
             };
 
@@ -53,26 +53,56 @@ public class WhatsAppConnectionService {
         }
     }
 
-    public WhatsAppDtos.ConnectResponse connect() {
+    public WhatsAppDtos.ConnectResponse connect(WhatsAppDtos.ConnectRequest request) {
         if (!whatsAppClient.isConfigured()) {
             throw ApiException.badRequest(
                     "WhatsApp ainda não está configurado no servidor (EVOLUTION_API_URL / KEY / INSTANCE no Render).");
         }
 
+        String rawNumber = request == null ? null : request.number();
+        boolean pairingByCode = rawNumber != null && !rawNumber.isBlank();
+
         try {
-            ConnectSnapshot snapshot = whatsAppClient.connectWithQr();
+            ConnectSnapshot snapshot;
+            if (pairingByCode) {
+                String number = normalizeBrazilWhatsAppNumber(rawNumber);
+                snapshot = whatsAppClient.connectWithPairingCode(number);
+            } else {
+                snapshot = whatsAppClient.connectWithQr();
+            }
+
             ConnectionStatus status = mapState(snapshot.state(), true);
 
             if (status == ConnectionStatus.conectado) {
                 return new WhatsAppDtos.ConnectResponse(
                         status,
                         null,
+                        null,
                         snapshot.phoneNumber(),
                         snapshot.instanceName(),
                         "WhatsApp já está conectado.");
             }
 
-            if (snapshot.qrBase64() == null || snapshot.qrBase64().isBlank()) {
+            String qr = blankToNull(snapshot.qrBase64());
+            String pairingCode = blankToNull(snapshot.pairingCode());
+
+            if (pairingByCode) {
+                if (pairingCode == null) {
+                    throw ApiException.badRequest(
+                            "A Evolution não devolveu o código de pareamento agora (instância "
+                                    + snapshot.instanceName()
+                                    + "). Aguarde alguns segundos e tente de novo.");
+                }
+                return new WhatsAppDtos.ConnectResponse(
+                        ConnectionStatus.aguardando_qr,
+                        qr,
+                        pairingCode,
+                        snapshot.phoneNumber(),
+                        snapshot.instanceName(),
+                        "Digite este código no celular: WhatsApp → Aparelhos conectados → Conectar com número de telefone.");
+            }
+
+            if (qr == null) {
                 throw ApiException.badRequest(
                         "A Evolution não devolveu o QR agora (instância "
                                 + snapshot.instanceName()
@@ -81,7 +111,8 @@ public class WhatsAppConnectionService {
 
             return new WhatsAppDtos.ConnectResponse(
                     ConnectionStatus.aguardando_qr,
-                    snapshot.qrBase64(),
+                    qr,
+                    pairingCode,
                     snapshot.phoneNumber(),
                     snapshot.instanceName(),
                     "Escaneie o QR no WhatsApp do celular (Aparelhos conectados).");
@@ -111,6 +142,33 @@ public class WhatsAppConnectionService {
         }
     }
 
+    /**
+     * Digits only; prepends 55 when the user types DDD+number (10–11 digits).
+     * Accepts 12–13 digits total (55 + DDD + 8/9).
+     */
+    static String normalizeBrazilWhatsAppNumber(String raw) {
+        if (raw == null || raw.isBlank()) {
+            throw ApiException.badRequest("Informe o número do WhatsApp (DDI 55 + DDD + número).");
+        }
+        String digits = raw.replaceAll("\\D", "");
+        if (digits.isBlank()) {
+            throw ApiException.badRequest("Use só dígitos no número (ex.: 5511999998888).");
+        }
+        if (!digits.startsWith("55")) {
+            if (digits.length() >= 10 && digits.length() <= 11) {
+                digits = "55" + digits;
+            } else {
+                throw ApiException.badRequest(
+                        "Número inválido. Informe com DDI 55 (ex.: 5511999998888) ou só DDD+número.");
+            }
+        }
+        if (digits.length() < 12 || digits.length() > 13) {
+            throw ApiException.badRequest(
+                    "Número inválido. Use 55 + DDD (2 dígitos) + telefone (8 ou 9 dígitos).");
+        }
+        return digits;
+    }
+
     static ConnectionStatus mapState(String rawState, boolean exists) {
         if (!exists || rawState == null || rawState.isBlank() || "missing".equalsIgnoreCase(rawState)) {
             return ConnectionStatus.desconectado;
@@ -121,5 +179,9 @@ public class WhatsAppConnectionService {
             case "connecting", "qr", "pair", "pairing" -> ConnectionStatus.aguardando_qr;
             default -> ConnectionStatus.desconectado;
         };
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value;
     }
 }

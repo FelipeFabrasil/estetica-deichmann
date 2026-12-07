@@ -117,37 +117,58 @@ public class EvolutionWhatsAppClient {
      * Returns base64 QR when pairing is needed; empty QR when already connected.
      */
     public ConnectSnapshot connectWithQr() {
+        return connectInternal(null);
+    }
+
+    /**
+     * Pairing-code flow: GET /instance/connect/{instance}?number=DDI+DDD+number.
+     * Number must already be digits only (typically starting with 55).
+     */
+    public ConnectSnapshot connectWithPairingCode(String number) {
+        if (number == null || number.isBlank()) {
+            throw ApiException.badRequest("Informe o número do WhatsApp para o código de pareamento.");
+        }
+        return connectInternal(number.trim());
+    }
+
+    private ConnectSnapshot connectInternal(String pairingNumber) {
         requireConfigured();
+        String action = pairingNumber == null ? "gerar QR" : "gerar código de pareamento";
         try {
             InstanceSnapshot current = fetchInstanceSnapshot();
             if ("open".equalsIgnoreCase(current.state())) {
-                return new ConnectSnapshot(current.instanceName(), "open", null, current.phoneNumber());
+                return new ConnectSnapshot(
+                        current.instanceName(), "open", null, null, current.phoneNumber());
             }
 
             if (!current.exists()) {
                 ConnectSnapshot created = createInstance();
-                if (created.qrBase64() != null && !created.qrBase64().isBlank()) {
+                if (pairingNumber == null
+                        && created.qrBase64() != null
+                        && !created.qrBase64().isBlank()) {
                     return created;
                 }
-                return requestConnectQr(created.phoneNumber());
+                return requestConnect(pairingNumber, created.phoneNumber() != null ? created.phoneNumber() : pairingNumber);
             }
 
-            return requestConnectQr(current.phoneNumber());
+            return requestConnect(pairingNumber, current.phoneNumber() != null ? current.phoneNumber() : pairingNumber);
         } catch (ApiException ex) {
             throw ex;
         } catch (RestClientResponseException ex) {
             if (isMissingInstance(ex)) {
                 ConnectSnapshot created = createInstance();
-                if (created.qrBase64() != null && !created.qrBase64().isBlank()) {
+                if (pairingNumber == null
+                        && created.qrBase64() != null
+                        && !created.qrBase64().isBlank()) {
                     return created;
                 }
-                return requestConnectQr(null);
+                return requestConnect(pairingNumber, pairingNumber);
             }
-            throw evolutionError("gerar QR", ex);
+            throw evolutionError(action, ex);
         } catch (RestClientException ex) {
-            throw unreachable("gerar QR", ex);
+            throw unreachable(action, ex);
         } catch (Exception ex) {
-            throw badGateway("gerar QR", safeMessage(ex));
+            throw badGateway(action, safeMessage(ex));
         }
     }
 
@@ -177,12 +198,19 @@ public class EvolutionWhatsAppClient {
         }
     }
 
-    private ConnectSnapshot requestConnectQr(String knownPhone) {
+    private ConnectSnapshot requestConnect(String pairingNumber, String knownPhone) {
         String instance = instanceName();
+        String action = pairingNumber == null ? "gerar QR" : "gerar código de pareamento";
         try {
             JsonNode body = client()
                     .get()
-                    .uri("/instance/connect/{instance}", instance)
+                    .uri(uriBuilder -> {
+                        var builder = uriBuilder.path("/instance/connect/{instance}");
+                        if (pairingNumber != null && !pairingNumber.isBlank()) {
+                            builder.queryParam("number", pairingNumber);
+                        }
+                        return builder.build(instance);
+                    })
                     .retrieve()
                     .body(JsonNode.class);
 
@@ -190,38 +218,43 @@ public class EvolutionWhatsAppClient {
                 String msg = EvolutionResponseParser.errorMessage(body);
                 if (EvolutionResponseParser.isMissingInstanceMessage(msg)) {
                     ConnectSnapshot created = createInstance();
-                    if (created.qrBase64() != null && !created.qrBase64().isBlank()) {
+                    if (pairingNumber == null
+                            && created.qrBase64() != null
+                            && !created.qrBase64().isBlank()) {
                         return created;
                     }
                     throw badGateway(
-                            "gerar QR",
-                            "Instância criada, mas a Evolution ainda não devolveu o QR. Tente de novo em alguns segundos.");
+                            action,
+                            "Instância criada, mas a Evolution ainda não devolveu o pareamento. Tente de novo em alguns segundos.");
                 }
-                throw badGateway("gerar QR", msg);
+                throw badGateway(action, msg);
             }
 
             if (body != null && body.path("instance").path("state").asText("").equalsIgnoreCase("open")) {
                 String phone = findPhoneFromFetch(instance).orElse(knownPhone);
-                return new ConnectSnapshot(instance, "open", null, phone);
+                return new ConnectSnapshot(instance, "open", null, null, phone);
             }
 
             String qr = EvolutionResponseParser.extractQrBase64(body);
+            String pairingCode = EvolutionResponseParser.extractPairingCode(body);
             String state = EvolutionResponseParser.extractState(body);
             if (state == null || state.isBlank() || "unknown".equals(state)) {
-                state = qr != null ? "connecting" : "close";
+                state = (qr != null || pairingCode != null) ? "connecting" : "close";
             }
-            return new ConnectSnapshot(instance, state, qr, knownPhone);
+            return new ConnectSnapshot(instance, state, qr, pairingCode, knownPhone);
         } catch (RestClientResponseException ex) {
             if (isMissingInstance(ex)) {
                 ConnectSnapshot created = createInstance();
-                if (created.qrBase64() != null && !created.qrBase64().isBlank()) {
+                if (pairingNumber == null
+                        && created.qrBase64() != null
+                        && !created.qrBase64().isBlank()) {
                     return created;
                 }
                 throw badGateway(
-                        "gerar QR",
-                        "Instância criada, mas a Evolution ainda não devolveu o QR. Tente de novo em alguns segundos.");
+                        action,
+                        "Instância criada, mas a Evolution ainda não devolveu o pareamento. Tente de novo em alguns segundos.");
             }
-            throw evolutionError("gerar QR", ex);
+            throw evolutionError(action, ex);
         }
     }
 
@@ -248,25 +281,26 @@ public class EvolutionWhatsAppClient {
                 String msg = EvolutionResponseParser.errorMessage(response);
                 if (isAlreadyExistsMessage(msg)) {
                     log.info("Instância Evolution '{}' já existia", instance);
-                    return new ConnectSnapshot(instance, "close", null, null);
+                    return new ConnectSnapshot(instance, "close", null, null, null);
                 }
                 throw badGateway("criar instância", msg);
             }
 
             String qr = EvolutionResponseParser.extractQrBase64(response);
+            String pairingCode = EvolutionResponseParser.extractPairingCode(response);
             String state = EvolutionResponseParser.extractState(response);
             if (state == null || state.isBlank() || "unknown".equals(state)) {
-                state = qr != null ? "connecting" : "close";
+                state = (qr != null || pairingCode != null) ? "connecting" : "close";
             }
-            log.info("Instância Evolution '{}' criada (qr={})", instance, qr != null);
-            return new ConnectSnapshot(instance, state, qr, null);
+            log.info("Instância Evolution '{}' criada (qr={}, pairing={})", instance, qr != null, pairingCode != null);
+            return new ConnectSnapshot(instance, state, qr, pairingCode, null);
         } catch (RestClientResponseException ex) {
             String response = ex.getResponseBodyAsString();
             if (ex.getStatusCode().value() == 403
                     || ex.getStatusCode().value() == 409
                     || isAlreadyExistsMessage(response)) {
                 log.info("Instância Evolution '{}' já existia", instance);
-                return new ConnectSnapshot(instance, "close", null, null);
+                return new ConnectSnapshot(instance, "close", null, null, null);
             }
             throw evolutionError("criar instância", ex);
         } catch (ApiException ex) {
@@ -409,5 +443,6 @@ public class EvolutionWhatsAppClient {
 
     public record InstanceSnapshot(String instanceName, String state, String phoneNumber, boolean exists) {}
 
-    public record ConnectSnapshot(String instanceName, String state, String qrBase64, String phoneNumber) {}
+    public record ConnectSnapshot(
+            String instanceName, String state, String qrBase64, String pairingCode, String phoneNumber) {}
 }

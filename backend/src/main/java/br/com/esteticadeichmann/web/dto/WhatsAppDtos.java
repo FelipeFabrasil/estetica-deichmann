@@ -22,9 +22,13 @@ public final class WhatsAppDtos {
             boolean configured,
             String message) {}
 
+    /** Optional body for POST /connect — omit or leave number blank for QR. */
+    public record ConnectRequest(String number) {}
+
     public record ConnectResponse(
             ConnectionStatus status,
             String qrBase64,
+            String pairingCode,
             String phoneNumber,
             String instanceName,
             String message) {}

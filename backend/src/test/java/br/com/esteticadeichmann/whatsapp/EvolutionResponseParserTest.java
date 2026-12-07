@@ -55,4 +55,12 @@ class EvolutionResponseParserTest {
                 """);
         assertEquals("open", EvolutionResponseParser.extractState(body));
     }
+
+    @Test
+    void extractPairingCode_fromConnectWithNumber() throws Exception {
+        JsonNode body = mapper.readTree("""
+                {"pairingCode":"ab-cd 1234","code":"2@x","base64":null,"count":1}
+                """);
+        assertEquals("ABCD1234", EvolutionResponseParser.extractPairingCode(body));
+    }
 }
