@@ -237,6 +237,7 @@ export type WhatsAppStatus = {
 export type WhatsAppConnectResponse = {
   status: WhatsAppConnectionStatus;
   qrBase64?: string | null;
+  pairingCode?: string | null;
   phoneNumber?: string | null;
   instanceName?: string | null;
   message?: string | null;

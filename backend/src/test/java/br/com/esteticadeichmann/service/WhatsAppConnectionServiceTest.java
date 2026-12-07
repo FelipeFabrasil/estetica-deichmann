@@ -73,7 +73,7 @@ class WhatsAppConnectionServiceTest {
         WhatsAppDtos.StatusResponse response = service.status();
 
         assertEquals(ConnectionStatus.desconectado, response.status());
-        assertTrue(response.message().toLowerCase().contains("conectar"));
+        assertTrue(response.message().toLowerCase().contains("conect"));
     }
 
     @Test
@@ -84,24 +84,42 @@ class WhatsAppConnectionServiceTest {
                         "estetica-deichmann",
                         "connecting",
                         "data:image/png;base64,abc",
+                        null,
                         null));
 
-        WhatsAppDtos.ConnectResponse response = service.connect();
+        WhatsAppDtos.ConnectResponse response = service.connect(null);
 
         assertEquals(ConnectionStatus.aguardando_qr, response.status());
         assertEquals("data:image/png;base64,abc", response.qrBase64());
+        assertNull(response.pairingCode());
+    }
+
+    @Test
+    void connect_withNumber_returnsPairingCode() {
+        when(whatsAppClient.isConfigured()).thenReturn(true);
+        when(whatsAppClient.connectWithPairingCode("5511999998888"))
+                .thenReturn(new ConnectSnapshot(
+                        "carol", "connecting", null, "ABCD1234", "5511999998888"));
+
+        WhatsAppDtos.ConnectResponse response =
+                service.connect(new WhatsAppDtos.ConnectRequest("11999998888"));
+
+        assertEquals(ConnectionStatus.aguardando_qr, response.status());
+        assertEquals("ABCD1234", response.pairingCode());
+        assertTrue(response.message().toLowerCase().contains("aparelhos"));
     }
 
     @Test
     void connect_whenAlreadyOpen_returnsConectadoWithoutQr() {
         when(whatsAppClient.isConfigured()).thenReturn(true);
         when(whatsAppClient.connectWithQr())
-                .thenReturn(new ConnectSnapshot("estetica-deichmann", "open", null, "5511988776655"));
+                .thenReturn(new ConnectSnapshot("estetica-deichmann", "open", null, null, "5511988776655"));
 
-        WhatsAppDtos.ConnectResponse response = service.connect();
+        WhatsAppDtos.ConnectResponse response = service.connect(new WhatsAppDtos.ConnectRequest(null));
 
         assertEquals(ConnectionStatus.conectado, response.status());
         assertNull(response.qrBase64());
+        assertNull(response.pairingCode());
         assertEquals("5511988776655", response.phoneNumber());
     }
 
@@ -109,16 +127,39 @@ class WhatsAppConnectionServiceTest {
     void connect_whenQrMissing_throwsBadRequest() {
         when(whatsAppClient.isConfigured()).thenReturn(true);
         when(whatsAppClient.connectWithQr())
-                .thenReturn(new ConnectSnapshot("estetica-deichmann", "close", null, null));
+                .thenReturn(new ConnectSnapshot("estetica-deichmann", "close", null, null, null));
 
-        ApiException ex = assertThrows(ApiException.class, () -> service.connect());
+        ApiException ex = assertThrows(ApiException.class, () -> service.connect(null));
         assertTrue(ex.getMessage().toLowerCase().contains("qr"));
+    }
+
+    @Test
+    void connect_whenPairingCodeMissing_throwsBadRequest() {
+        when(whatsAppClient.isConfigured()).thenReturn(true);
+        when(whatsAppClient.connectWithPairingCode("5511988776655"))
+                .thenReturn(new ConnectSnapshot("carol", "connecting", null, null, "5511988776655"));
+
+        ApiException ex = assertThrows(
+                ApiException.class, () -> service.connect(new WhatsAppDtos.ConnectRequest("5511988776655")));
+        assertTrue(ex.getMessage().toLowerCase().contains("código") || ex.getMessage().toLowerCase().contains("codigo"));
     }
 
     @Test
     void connect_whenNotConfigured_throws() {
         when(whatsAppClient.isConfigured()).thenReturn(false);
-        assertThrows(ApiException.class, () -> service.connect());
+        assertThrows(ApiException.class, () -> service.connect(null));
+    }
+
+    @Test
+    void normalizeBrazilWhatsAppNumber_prepends55() {
+        assertEquals("5511999998888", WhatsAppConnectionService.normalizeBrazilWhatsAppNumber("11999998888"));
+        assertEquals("5511999998888", WhatsAppConnectionService.normalizeBrazilWhatsAppNumber("55 11 99999-8888"));
+    }
+
+    @Test
+    void normalizeBrazilWhatsAppNumber_rejectsInvalid() {
+        assertThrows(ApiException.class, () -> WhatsAppConnectionService.normalizeBrazilWhatsAppNumber("123"));
+        assertThrows(ApiException.class, () -> WhatsAppConnectionService.normalizeBrazilWhatsAppNumber("abc"));
     }
 
     @Test

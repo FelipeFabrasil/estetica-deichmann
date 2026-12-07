@@ -90,6 +90,33 @@ final class EvolutionResponseParser {
         return null;
     }
 
+    /** Evolution pairing code (typically 8 chars) when connect is called with ?number=. */
+    static String extractPairingCode(JsonNode body) {
+        if (body == null || body.isNull()) {
+            return null;
+        }
+        String direct = firstText(body, "pairingCode", "pairing_code");
+        if (direct != null) {
+            return normalizePairingCode(direct);
+        }
+        JsonNode qrcode = body.get("qrcode");
+        if (qrcode != null && qrcode.isObject()) {
+            String nested = firstText(qrcode, "pairingCode", "pairing_code");
+            if (nested != null) {
+                return normalizePairingCode(nested);
+            }
+        }
+        return null;
+    }
+
+    static String normalizePairingCode(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        String cleaned = value.trim().replaceAll("[\\s-]+", "").toUpperCase();
+        return cleaned.isBlank() ? null : cleaned;
+    }
+
     static Optional<String> phoneFromInstanceNode(JsonNode node, String instance) {
         if (node == null || node.isNull()) {
             return Optional.empty();

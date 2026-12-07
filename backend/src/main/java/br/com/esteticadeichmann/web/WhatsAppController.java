@@ -4,6 +4,7 @@ import br.com.esteticadeichmann.service.WhatsAppConnectionService;
 import br.com.esteticadeichmann.web.dto.WhatsAppDtos;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -23,8 +24,8 @@ public class WhatsAppController {
     }
 
     @PostMapping("/connect")
-    public WhatsAppDtos.ConnectResponse connect() {
-        return whatsAppConnectionService.connect();
+    public WhatsAppDtos.ConnectResponse connect(@RequestBody(required = false) WhatsAppDtos.ConnectRequest request) {
+        return whatsAppConnectionService.connect(request);
     }
 
     @PostMapping("/logout")
