@@ -218,3 +218,26 @@ export type CampaignDetail = {
   createdAt?: string | null;
   recipients: CampaignRecipient[];
 };
+
+/** Evolution WhatsApp instance connection for Carol's clinic number. */
+export type WhatsAppConnectionStatus =
+  | "conectado"
+  | "aguardando_qr"
+  | "desconectado"
+  | "nao_configurado";
+
+export type WhatsAppStatus = {
+  status: WhatsAppConnectionStatus;
+  phoneNumber?: string | null;
+  instanceName?: string | null;
+  configured: boolean;
+  message?: string | null;
+};
+
+export type WhatsAppConnectResponse = {
+  status: WhatsAppConnectionStatus;
+  qrBase64?: string | null;
+  phoneNumber?: string | null;
+  instanceName?: string | null;
+  message?: string | null;
+};
