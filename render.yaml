@@ -45,6 +45,14 @@ services:
       # Soften heap pressure on free 512 MB; raise plan + drop this if still OOM
       - key: JAVA_OPTS
         value: "-XX:MaxRAMPercentage=55.0 -Xms64m"
+      # WhatsApp via Evolution API (VPS). Set in Dashboard — never commit secrets.
+      # Without all three, the API stays in stub mode (lembretes simulados).
+      - key: EVOLUTION_API_URL
+        sync: false
+      - key: EVOLUTION_API_KEY
+        sync: false
+      - key: EVOLUTION_INSTANCE
+        sync: false
 
   # --- Next.js frontend (proxies /api → API via BACKEND_URL) ---
   - type: web
