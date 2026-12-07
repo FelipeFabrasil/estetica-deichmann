@@ -90,6 +90,10 @@ A resposta traz o QR em `qrcode.base64` (ou similar). Se a instância já existi
 
 ## 3. Conectar o WhatsApp da clínica (QR)
 
+Pelo app (recomendado): em **Lembretes** → card **WhatsApp**, Carol clica **Conectar**, escaneia o QR e acompanha o status (conectado / aguardando QR / desconectado). **Desconectar** faz logout da instância (com confirmação). A API key da Evolution nunca vai ao browser — o Spring chama a Evolution server-side (`GET /api/whatsapp/status`, `POST /api/whatsapp/connect`, `POST /api/whatsapp/logout`).
+
+Pelo terminal (alternativa):
+
 1. Se o QR não veio na criação, peça de novo:
 
 ```bash

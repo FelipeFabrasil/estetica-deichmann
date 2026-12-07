@@ -31,6 +31,7 @@ import {
   cardClass,
   inputClass,
 } from "@/components/ui";
+import { WhatsAppConnectionCard } from "@/components/WhatsAppConnectionCard";
 
 type Tab = "agendamentos" | "aniversarios";
 
@@ -95,6 +96,7 @@ export default function LembretesPage() {
         title="Lembretes WhatsApp"
         subtitle="Escolha a cliente, o dia e o horário do envio — e acompanhe a fila"
       />
+      <WhatsAppConnectionCard />
       <div className="mb-6 flex flex-wrap gap-2">
         <button
           type="button"
