@@ -3,22 +3,29 @@ package br.com.esteticadeichmann.whatsapp;
 import br.com.esteticadeichmann.config.AppProperties;
 import br.com.esteticadeichmann.web.ApiException;
 import com.fasterxml.jackson.databind.JsonNode;
+import java.net.http.HttpClient;
+import java.time.Duration;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.Map;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 
 @Component
 public class EvolutionWhatsAppClient {
 
     private static final Logger log = LoggerFactory.getLogger(EvolutionWhatsAppClient.class);
+
+    private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(10);
+    /** Create/connect may wait a few seconds while Baileys generates the QR. */
+    private static final Duration READ_TIMEOUT = Duration.ofSeconds(45);
 
     private final AppProperties properties;
     private final RestClient.Builder restClientBuilder;
@@ -41,9 +48,8 @@ public class EvolutionWhatsAppClient {
             body.put("number", number);
             body.put("text", message);
 
-            RestClient client = client();
-
-            client.post()
+            client()
+                    .post()
                     .uri("/message/sendText/{instance}", evo.getInstance())
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(body)
@@ -77,19 +83,32 @@ public class EvolutionWhatsAppClient {
                     .uri("/instance/connectionState/{instance}", instance)
                     .retrieve()
                     .body(JsonNode.class);
-            String state = extractState(body);
+
+            if (EvolutionResponseParser.isErrorPayload(body)) {
+                String msg = EvolutionResponseParser.errorMessage(body);
+                if (EvolutionResponseParser.isMissingInstanceMessage(msg)) {
+                    return new InstanceSnapshot(instance, "missing", null, false);
+                }
+                throw badGateway("consultar status", msg);
+            }
+
+            String state = EvolutionResponseParser.extractState(body);
+            if ("unknown".equals(state) && body != null && body.isNull()) {
+                return new InstanceSnapshot(instance, "missing", null, false);
+            }
             String phone = findPhoneFromFetch(instance).orElse(null);
             return new InstanceSnapshot(instance, state, phone, true);
         } catch (RestClientResponseException ex) {
-            if (ex.getStatusCode().value() == 404 || isMissingInstanceMessage(ex.getResponseBodyAsString())) {
+            if (isMissingInstance(ex)) {
                 return new InstanceSnapshot(instance, "missing", null, false);
             }
             throw evolutionError("consultar status", ex);
         } catch (ApiException ex) {
             throw ex;
+        } catch (RestClientException ex) {
+            throw unreachable("consultar status", ex);
         } catch (Exception ex) {
-            throw new ApiException(
-                    HttpStatus.BAD_GATEWAY, "Falha ao consultar status do WhatsApp: " + safeMessage(ex));
+            throw badGateway("consultar status", safeMessage(ex));
         }
     }
 
@@ -99,42 +118,36 @@ public class EvolutionWhatsAppClient {
      */
     public ConnectSnapshot connectWithQr() {
         requireConfigured();
-        ensureInstanceExists();
-
-        InstanceSnapshot current = fetchInstanceSnapshot();
-        if ("open".equalsIgnoreCase(current.state())) {
-            return new ConnectSnapshot(current.instanceName(), "open", null, current.phoneNumber());
-        }
-
         try {
-            JsonNode body = client()
-                    .get()
-                    .uri("/instance/connect/{instance}", instanceName())
-                    .retrieve()
-                    .body(JsonNode.class);
-
-            if (body != null && body.path("instance").path("state").asText("").equalsIgnoreCase("open")) {
-                String phone = findPhoneFromFetch(instanceName()).orElse(current.phoneNumber());
-                return new ConnectSnapshot(instanceName(), "open", null, phone);
+            InstanceSnapshot current = fetchInstanceSnapshot();
+            if ("open".equalsIgnoreCase(current.state())) {
+                return new ConnectSnapshot(current.instanceName(), "open", null, current.phoneNumber());
             }
 
-            String qr = extractQrBase64(body);
-            String state = extractState(body);
-            if (state == null || state.isBlank() || "unknown".equals(state)) {
-                state = qr != null ? "connecting" : "close";
+            if (!current.exists()) {
+                ConnectSnapshot created = createInstance();
+                if (created.qrBase64() != null && !created.qrBase64().isBlank()) {
+                    return created;
+                }
+                return requestConnectQr(created.phoneNumber());
             }
-            return new ConnectSnapshot(instanceName(), state, qr, current.phoneNumber());
-        } catch (RestClientResponseException ex) {
-            if (ex.getStatusCode().value() == 404 || isMissingInstanceMessage(ex.getResponseBodyAsString())) {
-                ensureInstanceExists();
-                return connectWithQrAfterCreate();
-            }
-            throw evolutionError("gerar QR", ex);
+
+            return requestConnectQr(current.phoneNumber());
         } catch (ApiException ex) {
             throw ex;
+        } catch (RestClientResponseException ex) {
+            if (isMissingInstance(ex)) {
+                ConnectSnapshot created = createInstance();
+                if (created.qrBase64() != null && !created.qrBase64().isBlank()) {
+                    return created;
+                }
+                return requestConnectQr(null);
+            }
+            throw evolutionError("gerar QR", ex);
+        } catch (RestClientException ex) {
+            throw unreachable("gerar QR", ex);
         } catch (Exception ex) {
-            throw new ApiException(
-                    HttpStatus.BAD_GATEWAY, "Falha ao gerar QR do WhatsApp: " + safeMessage(ex));
+            throw badGateway("gerar QR", safeMessage(ex));
         }
     }
 
@@ -151,71 +164,117 @@ public class EvolutionWhatsAppClient {
             if (ex.getStatusCode().value() == 400 && body != null && body.toLowerCase().contains("not connected")) {
                 return;
             }
-            if (ex.getStatusCode().value() == 404 || isMissingInstanceMessage(body)) {
+            if (isMissingInstance(ex)) {
                 return;
             }
             throw evolutionError("desconectar", ex);
         } catch (ApiException ex) {
             throw ex;
+        } catch (RestClientException ex) {
+            throw unreachable("desconectar", ex);
         } catch (Exception ex) {
-            throw new ApiException(
-                    HttpStatus.BAD_GATEWAY, "Falha ao desconectar o WhatsApp: " + safeMessage(ex));
+            throw badGateway("desconectar", safeMessage(ex));
         }
     }
 
-    private ConnectSnapshot connectWithQrAfterCreate() {
+    private ConnectSnapshot requestConnectQr(String knownPhone) {
+        String instance = instanceName();
         try {
             JsonNode body = client()
                     .get()
-                    .uri("/instance/connect/{instance}", instanceName())
+                    .uri("/instance/connect/{instance}", instance)
                     .retrieve()
                     .body(JsonNode.class);
-            String qr = extractQrBase64(body);
-            String state = extractState(body);
+
+            if (EvolutionResponseParser.isErrorPayload(body)) {
+                String msg = EvolutionResponseParser.errorMessage(body);
+                if (EvolutionResponseParser.isMissingInstanceMessage(msg)) {
+                    ConnectSnapshot created = createInstance();
+                    if (created.qrBase64() != null && !created.qrBase64().isBlank()) {
+                        return created;
+                    }
+                    throw badGateway(
+                            "gerar QR",
+                            "Instância criada, mas a Evolution ainda não devolveu o QR. Tente de novo em alguns segundos.");
+                }
+                throw badGateway("gerar QR", msg);
+            }
+
+            if (body != null && body.path("instance").path("state").asText("").equalsIgnoreCase("open")) {
+                String phone = findPhoneFromFetch(instance).orElse(knownPhone);
+                return new ConnectSnapshot(instance, "open", null, phone);
+            }
+
+            String qr = EvolutionResponseParser.extractQrBase64(body);
+            String state = EvolutionResponseParser.extractState(body);
             if (state == null || state.isBlank() || "unknown".equals(state)) {
                 state = qr != null ? "connecting" : "close";
             }
-            return new ConnectSnapshot(instanceName(), state, qr, null);
-        } catch (Exception ex) {
-            throw new ApiException(
-                    HttpStatus.BAD_GATEWAY, "Falha ao gerar QR após criar instância: " + safeMessage(ex));
+            return new ConnectSnapshot(instance, state, qr, knownPhone);
+        } catch (RestClientResponseException ex) {
+            if (isMissingInstance(ex)) {
+                ConnectSnapshot created = createInstance();
+                if (created.qrBase64() != null && !created.qrBase64().isBlank()) {
+                    return created;
+                }
+                throw badGateway(
+                        "gerar QR",
+                        "Instância criada, mas a Evolution ainda não devolveu o QR. Tente de novo em alguns segundos.");
+            }
+            throw evolutionError("gerar QR", ex);
         }
     }
 
-    private void ensureInstanceExists() {
-        InstanceSnapshot snapshot = fetchInstanceSnapshot();
-        if (snapshot.exists()) {
-            return;
-        }
-        createInstance();
-    }
-
-    private void createInstance() {
+    /**
+     * Creates the configured instance with qrcode=true and WHATSAPP-BAILEYS.
+     * Prefers the QR from the create response (Evolution v2 waits briefly to populate it).
+     */
+    private ConnectSnapshot createInstance() {
         String instance = instanceName();
         Map<String, Object> body = new HashMap<>();
         body.put("instanceName", instance);
         body.put("qrcode", true);
         body.put("integration", "WHATSAPP-BAILEYS");
         try {
-            client()
+            JsonNode response = client()
                     .post()
                     .uri("/instance/create")
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(body)
                     .retrieve()
-                    .toBodilessEntity();
-            log.info("Instância Evolution '{}' criada", instance);
+                    .body(JsonNode.class);
+
+            if (EvolutionResponseParser.isErrorPayload(response)) {
+                String msg = EvolutionResponseParser.errorMessage(response);
+                if (isAlreadyExistsMessage(msg)) {
+                    log.info("Instância Evolution '{}' já existia", instance);
+                    return new ConnectSnapshot(instance, "close", null, null);
+                }
+                throw badGateway("criar instância", msg);
+            }
+
+            String qr = EvolutionResponseParser.extractQrBase64(response);
+            String state = EvolutionResponseParser.extractState(response);
+            if (state == null || state.isBlank() || "unknown".equals(state)) {
+                state = qr != null ? "connecting" : "close";
+            }
+            log.info("Instância Evolution '{}' criada (qr={})", instance, qr != null);
+            return new ConnectSnapshot(instance, state, qr, null);
         } catch (RestClientResponseException ex) {
             String response = ex.getResponseBodyAsString();
             if (ex.getStatusCode().value() == 403
-                    || (response != null && response.toLowerCase().contains("already"))) {
+                    || ex.getStatusCode().value() == 409
+                    || isAlreadyExistsMessage(response)) {
                 log.info("Instância Evolution '{}' já existia", instance);
-                return;
+                return new ConnectSnapshot(instance, "close", null, null);
             }
             throw evolutionError("criar instância", ex);
+        } catch (ApiException ex) {
+            throw ex;
+        } catch (RestClientException ex) {
+            throw unreachable("criar instância", ex);
         } catch (Exception ex) {
-            throw new ApiException(
-                    HttpStatus.BAD_GATEWAY, "Falha ao criar instância WhatsApp: " + safeMessage(ex));
+            throw badGateway("criar instância", safeMessage(ex));
         }
     }
 
@@ -231,129 +290,18 @@ public class EvolutionWhatsAppClient {
             }
             if (body.isArray()) {
                 for (JsonNode node : body) {
-                    Optional<String> phone = phoneFromInstanceNode(node, instance);
+                    Optional<String> phone = EvolutionResponseParser.phoneFromInstanceNode(node, instance);
                     if (phone.isPresent()) {
                         return phone;
                     }
                 }
             } else {
-                return phoneFromInstanceNode(body, instance);
+                return EvolutionResponseParser.phoneFromInstanceNode(body, instance);
             }
         } catch (Exception ex) {
             log.debug("Não foi possível obter número via fetchInstances: {}", ex.getMessage());
         }
         return Optional.empty();
-    }
-
-    private Optional<String> phoneFromInstanceNode(JsonNode node, String instance) {
-        if (node == null || node.isNull()) {
-            return Optional.empty();
-        }
-        JsonNode target = node.has("instance") ? node.get("instance") : node;
-        String name = firstText(target, "instanceName", "name");
-        if (name == null) {
-            name = firstText(node, "instanceName", "name");
-        }
-        if (name != null && !name.isBlank() && !name.equalsIgnoreCase(instance)) {
-            return Optional.empty();
-        }
-        String raw = firstText(target, "ownerJid", "owner", "number", "wuid", "phone");
-        if (raw == null) {
-            raw = firstText(node, "ownerJid", "owner", "number", "wuid", "phone");
-        }
-        return Optional.ofNullable(formatPhoneDisplay(raw));
-    }
-
-    private static String extractState(JsonNode body) {
-        if (body == null || body.isNull()) {
-            return "unknown";
-        }
-        String state = firstText(body.path("instance"), "state", "connectionStatus", "status");
-        if (state == null) {
-            state = firstText(body, "state", "connectionStatus", "status");
-        }
-        return state == null ? "unknown" : state;
-    }
-
-    private static String extractQrBase64(JsonNode body) {
-        if (body == null || body.isNull()) {
-            return null;
-        }
-        String direct = firstText(body, "base64");
-        if (direct != null) {
-            return normalizeQrDataUrl(direct);
-        }
-        JsonNode qrcode = body.get("qrcode");
-        if (qrcode != null && !qrcode.isNull()) {
-            String nested = firstText(qrcode, "base64");
-            if (nested != null) {
-                return normalizeQrDataUrl(nested);
-            }
-        }
-        // Walk shallow children for base64 (Evolution response variants)
-        Iterator<Map.Entry<String, JsonNode>> fields = body.fields();
-        while (fields.hasNext()) {
-            Map.Entry<String, JsonNode> entry = fields.next();
-            if ("base64".equals(entry.getKey()) && entry.getValue().isTextual()) {
-                return normalizeQrDataUrl(entry.getValue().asText());
-            }
-            if (entry.getValue().isObject()) {
-                String nested = firstText(entry.getValue(), "base64");
-                if (nested != null) {
-                    return normalizeQrDataUrl(nested);
-                }
-            }
-        }
-        return null;
-    }
-
-    private static String normalizeQrDataUrl(String value) {
-        if (value == null || value.isBlank()) {
-            return null;
-        }
-        String trimmed = value.trim();
-        if (trimmed.startsWith("data:")) {
-            return trimmed;
-        }
-        return "data:image/png;base64," + trimmed;
-    }
-
-    private static String formatPhoneDisplay(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return null;
-        }
-        String digits = raw.replaceAll("\\D", "");
-        if (digits.isBlank()) {
-            return null;
-        }
-        return digits;
-    }
-
-    private static String firstText(JsonNode node, String... fields) {
-        if (node == null || node.isNull()) {
-            return null;
-        }
-        for (String field : fields) {
-            JsonNode child = node.get(field);
-            if (child != null && child.isTextual()) {
-                String text = child.asText();
-                if (text != null && !text.isBlank()) {
-                    return text;
-                }
-            }
-        }
-        return null;
-    }
-
-    private static boolean isMissingInstanceMessage(String body) {
-        if (body == null || body.isBlank()) {
-            return false;
-        }
-        String lower = body.toLowerCase();
-        return lower.contains("does not exist")
-                || lower.contains("not found")
-                || lower.contains("não exist")
-                || lower.contains("instance not");
     }
 
     private void requireConfigured() {
@@ -365,17 +313,71 @@ public class EvolutionWhatsAppClient {
 
     private RestClient client() {
         AppProperties.Evolution evo = properties.getEvolution();
+        String baseUrl = evo.getBaseUrl().replaceAll("/$", "");
+        HttpClient httpClient = HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT).build();
+        JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
+        requestFactory.setReadTimeout(READ_TIMEOUT);
+        // Clone so concurrent requests do not mutate a shared builder (avoids races → 500).
         return restClientBuilder
-                .baseUrl(evo.getBaseUrl().replaceAll("/$", ""))
+                .clone()
+                .baseUrl(baseUrl)
                 .defaultHeader("apikey", evo.getApiKey())
+                .requestFactory(requestFactory)
                 .build();
     }
 
+    private static boolean isMissingInstance(RestClientResponseException ex) {
+        int status = ex.getStatusCode().value();
+        if (status == 404) {
+            return true;
+        }
+        return EvolutionResponseParser.isMissingInstanceMessage(ex.getResponseBodyAsString());
+    }
+
+    private static boolean isAlreadyExistsMessage(String body) {
+        if (body == null || body.isBlank()) {
+            return false;
+        }
+        String lower = body.toLowerCase();
+        return lower.contains("already")
+                || lower.contains("já exist")
+                || lower.contains("ja exist")
+                || lower.contains("in use");
+    }
+
     private static ApiException evolutionError(String action, RestClientResponseException ex) {
-        log.warn("Evolution {} falhou ({}): {}", action, ex.getStatusCode().value(), ex.getResponseBodyAsString());
+        String raw = EvolutionResponseParser.truncate(ex.getResponseBodyAsString(), 240);
+        log.warn("Evolution {} falhou ({}): {}", action, ex.getStatusCode().value(), raw);
+        String detail = raw.isBlank() ? ex.getStatusCode().toString() : raw;
+        int status = ex.getStatusCode().value();
+        if (status == 401 || status == 403) {
+            return new ApiException(
+                    HttpStatus.BAD_GATEWAY,
+                    "Evolution recusou a API key ao "
+                            + action
+                            + " (HTTP "
+                            + status
+                            + "). Confira EVOLUTION_API_KEY no Render.");
+        }
         return new ApiException(
                 HttpStatus.BAD_GATEWAY,
-                "Evolution API falhou ao " + action + " (" + ex.getStatusCode().value() + ")");
+                "Evolution falhou ao " + action + " (HTTP " + status + "): " + detail);
+    }
+
+    private static ApiException unreachable(String action, RestClientException ex) {
+        log.warn("Evolution inacessível ao {}: {}", action, ex.getMessage());
+        return new ApiException(
+                HttpStatus.BAD_GATEWAY,
+                "Não foi possível alcançar a Evolution ao "
+                        + action
+                        + ". Confira EVOLUTION_API_URL no Render e se a VPS/API está no ar. Detalhe: "
+                        + safeMessage(ex));
+    }
+
+    private static ApiException badGateway(String action, String detail) {
+        return new ApiException(
+                HttpStatus.BAD_GATEWAY,
+                "Falha ao " + action + " no WhatsApp: " + EvolutionResponseParser.truncate(detail, 300));
     }
 
     private static String safeMessage(Exception ex) {

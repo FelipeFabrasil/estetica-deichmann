@@ -66,6 +66,11 @@ No serviço **API** → **Environment**:
 | `OWNER_INVITE_CODE` | você (sync: false) | Convite do primeiro acesso da Carol. |
 | `CORS_ORIGINS` | URL pública do web (`RENDER_EXTERNAL_URL`) | Útil se o browser falar com a API pública; com proxy same-origin `/api` quase não precisa. |
 | `JAVA_OPTS` | Blueprint | Heap conservador no free; ajuste se subir o plano. |
+| `EVOLUTION_API_URL` | você (sync: false) | Base URL pública da Evolution na VPS (ex.: `https://evo.seudominio.com`). Sem barra final. A API no Render **precisa alcançar** esse host (firewall/DNS). |
+| `EVOLUTION_API_KEY` | você (sync: false) | Mesma `AUTHENTICATION_API_KEY` da Evolution. |
+| `EVOLUTION_INSTANCE` | você (sync: false) | Nome exato da instância (ex.: `carol` ou `estetica-deichmann`). Se não existir, o app cria com `qrcode: true` + `WHATSAPP-BAILEYS`. |
+
+Se **qualquer** `EVOLUTION_*` faltar, o card WhatsApp mostra “Não configurado” e os envios ficam em stub.
 
 Opcional (nativo / debug, **não** obrigatório com o entrypoint):
 
@@ -113,7 +118,7 @@ Push em `main` (com auto-deploy ligado) redeploya. Ou Dashboard → serviço →
 | Cold start lento | Normal no free; upgrade ou ping periódico (fora do escopo) |
 | Convite / JWT | Só no Dashboard; nunca commit |
 
-WhatsApp / Evolution: igual ao Fly — opcional depois (`EVOLUTION_*` na API). Sem elas a API fica em modo stub.
+WhatsApp / Evolution: defina as três `EVOLUTION_*` **no serviço `estetica-deichmann-api`** (não no web). Depois de salvar, faça **Manual Deploy** da API. Em `/lembretes` → card WhatsApp, Carol conecta pelo QR. Se `POST /api/whatsapp/connect` falhar, a API deve responder **400/502 com `message` JSON clara** (não 500 genérico); confira URL/key/nome da instância e se a VPS Evolution (ex. v2.3.8) está acessível a partir do Render (Oregon).
 
 Deploy Fly / OCI: ver `docs/deploy-fly.md` e `docs/deploy-oracle-cloud.md` (caminhos separados).
 
