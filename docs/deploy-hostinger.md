@@ -18,16 +18,18 @@ Arquivos deste caminho:
 
 | Arquivo | Uso |
 |---------|-----|
-| `docker-compose.vps.yml` | **Preferido agora** — API + Next + Caddy; DB/Evolution externos |
+| `docker-compose.vps.yml` | **Preferido agora** — API + Next; DB/Evolution externos; **sem Caddy** |
 | `.env.vps.example` | Modelo de segredos para o compose VPS |
-| `deploy/Caddyfile` | HTTPS Let’s Encrypt → Next.js (com domínio) |
-| `deploy/Caddyfile.http` | HTTP :80 → Next.js (só IP, sem domínio ainda) |
-| `docker-compose.prod.yml` | Stack tudo-em-um (VPS vazia) |
+| `deploy/nginx-estetica.conf` | Site nginx do host → `127.0.0.1:3091` (padrão multi-tenant) |
+| `deploy/Caddyfile` / `Caddyfile.http` | Só se a VPS **não** tiver nginx (stack tudo-em-um / Caddy) |
+| `docker-compose.prod.yml` | Stack tudo-em-um (VPS vazia, inclui Caddy) |
 | `.env.production.example` | Modelo de segredos do stack tudo-em-um |
 
 ---
 
-## Atalho: app com DB já em `/opt/estetica-db`
+## Atalho: app com DB já em `/opt/estetica-db` (nginx já dono de :80/:443)
+
+Neste VPS outros clientes já usam nginx na frente (`127.0.0.1:PORT` → site). O compose VPS **não** sobe Caddy e publica o Next só em `127.0.0.1:3091`.
 
 ```bash
 ssh root@187.4.209.52
@@ -35,39 +37,31 @@ ssh root@187.4.209.52
 # Confirme que o banco e a rede existem (não recriar)
 docker ps --filter name=estetica
 docker network ls | grep estetica-db
+# Evolution neste VPS: :8080 (não 8081)
+ss -lntp | grep -E ':8080|:3091 ' || true
 
 mkdir -p /opt/estetica && cd /opt/estetica
 git clone https://github.com/FelipeFabrasil/estetica-deichmann.git .
 # ou: git pull, se já clonou
 
 cp .env.vps.example .env
-nano .env   # POSTGRES_PASSWORD = mesma de /opt/estetica-db/.env
-            # JWT_SECRET / EVOLUTION_* = mesmas do Render (ou da Evolution na VPS)
+nano .env   # POSTGRES_HOST=estetica-db
+            # POSTGRES_PASSWORD = mesma de /opt/estetica-db/.env
+            # EVOLUTION_API_URL=http://host.docker.internal:8080
+            # WEB_HOST_PORT=3091
 chmod 600 .env
-
-# Sem domínio ainda:
-#   CADDYFILE_PATH=./deploy/Caddyfile.http
-#   CORS_ORIGINS=http://187.4.209.52
-
-ufw allow 80/tcp
-ufw allow 443/tcp
-ufw reload
 
 docker compose -f docker-compose.vps.yml up -d --build
 docker compose -f docker-compose.vps.yml ps
-docker compose -f docker-compose.vps.yml logs -f --tail=80 api
+curl -sS http://127.0.0.1:3091/api/health
+
+# nginx (mesmo padrão thayse/sabrina/barbearia)
+cp deploy/nginx-estetica.conf /etc/nginx/sites-available/estetica-deichmann
+# edite server_name; ln -s sites-enabled; nginx -t && systemctl reload nginx
 ```
 
-Health (rede Docker):
-
-```bash
-docker compose -f docker-compose.vps.yml exec api \
-  sh -c 'wget -qO- http://127.0.0.1:8080/api/health || true'
-```
-
-Pelo proxy: `curl -sS http://127.0.0.1/api/health` (ou `https://SEU_DOMINIO/api/health`).
-
-**Não** apague `/opt/estetica-db`. **Não** use `docker-compose.prod.yml` nesse cenário (cria outro Postgres e conflita com o container do banco).
+**Não** apague `/opt/estetica-db`. **Não** use `docker-compose.prod.yml` nesse cenário.  
+**Não** reinicie o kernel no meio do deploy sem OK explícito (reinício pendente na VPS).
 
 O restante deste arquivo documenta o caminho **tudo-em-um** (`docker-compose.prod.yml`) para uma VPS nova.
 

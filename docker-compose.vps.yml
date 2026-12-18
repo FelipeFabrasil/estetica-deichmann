@@ -1,14 +1,16 @@
-# Produção na VPS Hostinger — API + Next + Caddy.
-# NÃO sobe Postgres da clínica nem Evolution (já existem na VPS):
+# Produção na VPS Hostinger (multi-tenant) — API + Next.
+# NÃO sobe Postgres, Evolution nem Caddy/nginx:
 #   /opt/estetica-db  → rede Docker estetica-db-net
-#   /opt/evolution    → porta host 8081 (WhatsApp)
+#   /opt/evolution    → porta host 8080 (neste VPS)
+#   nginx do host     → já dono de :80/:443 (outros clientes)
 #
 # Uso (na VPS, após clonar em /opt/estetica):
 #   cp .env.vps.example .env   # edite segredos — nunca commite .env
 #   docker compose -f docker-compose.vps.yml up -d --build
+#   # depois: ative deploy/nginx-estetica.conf no nginx do host
 #
 # Rede: web → api:8080 · api → Postgres (estetica-db-net) · api → Evolution via host-gateway
-# Público: só Caddy (80/443). NÃO publique 5434 para a internet neste compose.
+# Host: só web em 127.0.0.1:WEB_HOST_PORT (padrão 3091). API sem portas públicas.
 
 services:
   api:
@@ -20,15 +22,16 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     environment:
-      # Host = nome do container/serviço na rede estetica-db-net (porta INTERNA 5432).
-      # Não use IP público:5434 — firewall DOCKER-USER e latência desnecessários.
-      DATABASE_URL: "postgres://${POSTGRES_USER:-deichmann}:${POSTGRES_PASSWORD}@${POSTGRES_HOST:-estetica-deichmann-db}:5432/${POSTGRES_DB:-estetica_deichmann}${POSTGRES_URL_QUERY:-}"
+      # Host = nome do container na rede estetica-db-net (porta INTERNA 5432).
+      # Neste VPS o container é tipicamente "estetica-db" (confira: docker ps).
+      # Não use IP público:5434.
+      DATABASE_URL: "postgres://${POSTGRES_USER:-deichmann}:${POSTGRES_PASSWORD}@${POSTGRES_HOST:-estetica-db}:5432/${POSTGRES_DB:-estetica_deichmann}${POSTGRES_URL_QUERY:-}"
       JWT_SECRET: "${JWT_SECRET:?set JWT_SECRET in .env}"
       OWNER_INVITE_CODE: "${OWNER_INVITE_CODE:?set OWNER_INVITE_CODE in .env}"
       CORS_ORIGINS: "${CORS_ORIGINS:-https://${DOMAIN}}"
       JAVA_OPTS: "${JAVA_OPTS:--XX:MaxRAMPercentage=60.0 -Xms64m}"
-      # Evolution já em /opt/evolution — alcançada pela porta publicada no host
-      EVOLUTION_API_URL: ${EVOLUTION_API_URL:-http://host.docker.internal:8081}
+      # Evolution em /opt/evolution — neste VPS publicada em :8080 (não 8081)
+      EVOLUTION_API_URL: ${EVOLUTION_API_URL:-http://host.docker.internal:8080}
       EVOLUTION_API_KEY: ${EVOLUTION_API_KEY:-}
       EVOLUTION_INSTANCE: ${EVOLUTION_INSTANCE:-estetica-deichmann}
       SEED_OWNER_USERNAME: ${SEED_OWNER_USERNAME:-carol}
@@ -49,31 +52,14 @@ services:
     restart: unless-stopped
     depends_on:
       - api
+    # Mesmo padrão dos outros clientes (thayse/sabrina/barbearia): só localhost → nginx
+    ports:
+      - "127.0.0.1:${WEB_HOST_PORT:-3091}:3000"
     environment:
       BACKEND_URL: http://api:8080
       NEXT_PUBLIC_API_URL: ""
       PORT: "3000"
       HOSTNAME: 0.0.0.0
-    networks:
-      - estetica
-
-  # HTTPS (domínio) ou HTTP (IP) — escolha o Caddyfile via CADDYFILE_PATH no .env
-  caddy:
-    image: caddy:2-alpine
-    container_name: estetica-deichmann-caddy
-    restart: unless-stopped
-    depends_on:
-      - web
-    ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
-    environment:
-      DOMAIN: "${DOMAIN:-}"
-    volumes:
-      - ${CADDYFILE_PATH:-./deploy/Caddyfile}:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
     networks:
       - estetica
 
@@ -85,7 +71,3 @@ networks:
   estetica-db-net:
     external: true
     name: ${ESTETICA_DB_NETWORK:-estetica-db-net}
-
-volumes:
-  caddy_data:
-  caddy_config:
