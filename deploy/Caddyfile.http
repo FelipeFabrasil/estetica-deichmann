@@ -1,0 +1,8 @@
+# Modo sem domínio: HTTP na porta 80 → Next.js.
+# Uso: CADDYFILE_PATH=./deploy/Caddyfile.http no .env
+# Troque para deploy/Caddyfile + DOMAIN assim que o DNS A apontar para a VPS.
+
+:80 {
+	encode gzip
+	reverse_proxy web:3000
+}
