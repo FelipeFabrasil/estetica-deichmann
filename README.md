@@ -177,8 +177,8 @@ Free tier dorme após idle; Java pode OOM em 512 MB — use plano `1c-2g` na API
 
 Caminho recomendado para produção estável: VPS Ubuntu com Docker Compose + Caddy (HTTPS).
 
-- **DB já em `/opt/estetica-db`** (caso atual): `docker-compose.vps.yml` + `.env.vps.example`
-- VPS vazia (sobe Postgres + Evolution juntos): `docker-compose.prod.yml` + `.env.production.example`
+- **DB já em `/opt/estetica-db`** (caso atual, nginx multi-tenant): `docker-compose.vps.yml` + `.env.vps.example` + `deploy/nginx-estetica.conf` (sem Caddy; web em `127.0.0.1:3091`)
+- VPS vazia (sobe Postgres + Evolution + Caddy): `docker-compose.prod.yml` + `.env.production.example`
 
 Passo a passo: **[docs/deploy-hostinger.md](./docs/deploy-hostinger.md)**. Requer **VPS com SSH** (não hospedagem compartilhada).
 
