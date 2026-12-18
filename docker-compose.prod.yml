@@ -1,8 +1,12 @@
-# Produção na VPS (Hostinger / Ubuntu) — API + Next + Postgres + Evolution + Caddy.
+# Stack “tudo-em-um” (Postgres + Evolution + API + Next + Caddy) para VPS vazia.
 # Uso: docs/deploy-hostinger.md
 #
 #   cp .env.production.example .env   # edite segredos na VPS
 #   docker compose -f docker-compose.prod.yml up -d --build
+#
+# Se o Postgres da clínica JÁ existe em /opt/estetica-db (caso atual da Hostinger),
+# NÃO use este arquivo — use docker-compose.vps.yml + .env.vps.example
+# (evita segundo Postgres e conflito de container_name estetica-deichmann-db).
 #
 # Rede interna: web → api:8080 · api → postgres / evolution-api:8081
 # Público: só Caddy (80/443). Postgres e Redis NÃO são publicados.

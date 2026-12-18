@@ -1,8 +1,16 @@
 # Deploy Estética Deichmann — Hostinger VPS
 
-Guia em PT-BR para migrar o app **inteiro** (Next.js + Spring Boot + Postgres + Evolution/WhatsApp) de um VPS Hostinger com Ubuntu e SSH.
+Guia em PT-BR para rodar o app num VPS Hostinger com Ubuntu e SSH.
 
-Hoje no ar (Render free): web `estetica-deichmann-web.onrender.com`, API `estetica-deichmann-api.onrender.com`. O Postgres free do Render expira ~30 dias — este guia move dados e tráfego para a Hostinger.
+## Qual compose usar?
+
+| Situação na VPS | Compose | Env de exemplo |
+|-----------------|---------|----------------|
+| **Postgres já em `/opt/estetica-db`** e Evolution em `/opt/evolution` (caso atual) | `docker-compose.vps.yml` | `.env.vps.example` |
+| VPS vazia — sobe Postgres + Evolution + app juntos | `docker-compose.prod.yml` | `.env.production.example` |
+
+O cutover atual (banco já migrado, Render web/API suspensos) usa **`docker-compose.vps.yml`**.  
+Runbook passo a passo (SSH, cópia de segredos, firewall, rollback): peça o doc do Project `docs/deploy-app-hostinger.md` (não versionado neste repo).
 
 Docs paralelas (não apagar): [`deploy-render.md`](./deploy-render.md), [`deploy-oracle-cloud.md`](./deploy-oracle-cloud.md), [`deploy-fly.md`](./deploy-fly.md), WhatsApp [`guia-whatsapp-evolution.md`](./guia-whatsapp-evolution.md).
 
@@ -10,9 +18,58 @@ Arquivos deste caminho:
 
 | Arquivo | Uso |
 |---------|-----|
-| `docker-compose.prod.yml` | Stack de produção |
-| `.env.production.example` | Modelo de segredos (copie para `.env` na VPS) |
-| `deploy/Caddyfile` | HTTPS Let’s Encrypt → Next.js |
+| `docker-compose.vps.yml` | **Preferido agora** — API + Next + Caddy; DB/Evolution externos |
+| `.env.vps.example` | Modelo de segredos para o compose VPS |
+| `deploy/Caddyfile` | HTTPS Let’s Encrypt → Next.js (com domínio) |
+| `deploy/Caddyfile.http` | HTTP :80 → Next.js (só IP, sem domínio ainda) |
+| `docker-compose.prod.yml` | Stack tudo-em-um (VPS vazia) |
+| `.env.production.example` | Modelo de segredos do stack tudo-em-um |
+
+---
+
+## Atalho: app com DB já em `/opt/estetica-db`
+
+```bash
+ssh root@187.4.209.52
+
+# Confirme que o banco e a rede existem (não recriar)
+docker ps --filter name=estetica
+docker network ls | grep estetica-db
+
+mkdir -p /opt/estetica && cd /opt/estetica
+git clone https://github.com/FelipeFabrasil/estetica-deichmann.git .
+# ou: git pull, se já clonou
+
+cp .env.vps.example .env
+nano .env   # POSTGRES_PASSWORD = mesma de /opt/estetica-db/.env
+            # JWT_SECRET / EVOLUTION_* = mesmas do Render (ou da Evolution na VPS)
+chmod 600 .env
+
+# Sem domínio ainda:
+#   CADDYFILE_PATH=./deploy/Caddyfile.http
+#   CORS_ORIGINS=http://187.4.209.52
+
+ufw allow 80/tcp
+ufw allow 443/tcp
+ufw reload
+
+docker compose -f docker-compose.vps.yml up -d --build
+docker compose -f docker-compose.vps.yml ps
+docker compose -f docker-compose.vps.yml logs -f --tail=80 api
+```
+
+Health (rede Docker):
+
+```bash
+docker compose -f docker-compose.vps.yml exec api \
+  sh -c 'wget -qO- http://127.0.0.1:8080/api/health || true'
+```
+
+Pelo proxy: `curl -sS http://127.0.0.1/api/health` (ou `https://SEU_DOMINIO/api/health`).
+
+**Não** apague `/opt/estetica-db`. **Não** use `docker-compose.prod.yml` nesse cenário (cria outro Postgres e conflita com o container do banco).
+
+O restante deste arquivo documenta o caminho **tudo-em-um** (`docker-compose.prod.yml`) para uma VPS nova.
 
 ---
 

@@ -175,11 +175,12 @@ Free tier dorme após idle; Java pode OOM em 512 MB — use plano `1c-2g` na API
 
 ## Deploy na Hostinger (VPS)
 
-Caminho recomendado para produção estável (app + Postgres + Evolution/WhatsApp): VPS Ubuntu com Docker Compose + Caddy (HTTPS).
+Caminho recomendado para produção estável: VPS Ubuntu com Docker Compose + Caddy (HTTPS).
 
-Passo a passo (hPanel → SSH → compose → dump do Render → DNS/HTTPS → WhatsApp → cutover): **[docs/deploy-hostinger.md](./docs/deploy-hostinger.md)**.
+- **DB já em `/opt/estetica-db`** (caso atual): `docker-compose.vps.yml` + `.env.vps.example`
+- VPS vazia (sobe Postgres + Evolution juntos): `docker-compose.prod.yml` + `.env.production.example`
 
-Requer **VPS com SSH** (não hospedagem compartilhada).
+Passo a passo: **[docs/deploy-hostinger.md](./docs/deploy-hostinger.md)**. Requer **VPS com SSH** (não hospedagem compartilhada).
 
 ## Escopo MVP
 
