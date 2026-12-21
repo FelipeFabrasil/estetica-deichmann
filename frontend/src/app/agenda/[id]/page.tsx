@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
+import { agendaHref, isAgendaPath, safeInternalPath, withRetorno } from "@/lib/agenda-return";
 import type { Appointment } from "@/lib/types";
 import { formatDateShort, formatTime, parseLocal, statusLabel } from "@/lib/format";
 import {
@@ -17,6 +18,8 @@ import {
 
 export default function AppointmentDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const search = useSearchParams();
+  const retorno = search.get("retorno");
   const [item, setItem] = useState<Appointment | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -62,13 +65,16 @@ export default function AppointmentDetailPage() {
   const canConfirm = item.status === "agendado";
   const canComplete = item.status === "agendado" || item.status === "confirmado";
   const canCancel = item.status !== "concluido" && item.status !== "cancelado";
+  const safeRetorno = safeInternalPath(retorno);
+  const agendaBack =
+    safeRetorno && isAgendaPath(safeRetorno) ? safeRetorno : agendaHref("dia", start);
 
   return (
     <div className="animate-rise max-w-2xl">
       <PageHeader
         title={`${item.clientName} · ${item.procedureName}`}
         subtitle={`${formatDateShort(start)} · ${formatTime(start)}–${formatTime(end)} · ${item.professionalName}`}
-        actions={<ButtonLink href="/agenda" variant="ghost">← Agenda</ButtonLink>}
+        actions={<ButtonLink href={agendaBack} variant="ghost">← Agenda</ButtonLink>}
       />
 
       <div className="space-y-5 rounded-xl border border-[var(--line)] bg-[var(--panel)]/80 p-6 md:p-8">
@@ -110,9 +116,11 @@ export default function AppointmentDetailPage() {
             </Button>
           ) : null}
           {canComplete ? (
-            <ButtonLink href={`/agenda/${id}/atendimento`}>Concluir atendimento</ButtonLink>
+            <ButtonLink href={withRetorno(`/agenda/${id}/atendimento`, retorno)}>
+              Concluir atendimento
+            </ButtonLink>
           ) : null}
-          <ButtonLink href={`/agenda/${id}/editar`} variant="secondary">
+          <ButtonLink href={withRetorno(`/agenda/${id}/editar`, retorno)} variant="secondary">
             Remarcar
           </ButtonLink>
           {canCancel ? (

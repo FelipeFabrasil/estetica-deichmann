@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
+import { appointmentHref } from "@/lib/agenda-return";
 import type {
   BirthdaySend,
   Client,
@@ -783,7 +784,10 @@ function AppointmentReminders() {
                     </Button>
                   ) : null}
                   <Link
-                    href={`/agenda/${item.appointmentId}`}
+                    href={appointmentHref(
+                      item.appointmentId,
+                      search.toString() ? `/lembretes?${search.toString()}` : "/lembretes",
+                    )}
                     className="inline-flex items-center text-base text-[var(--accent)] underline"
                   >
                     Abrir agendamento

@@ -2,23 +2,48 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { NotificationBell } from "@/components/NotificationBell";
+import {
+  isAppointmentDetailPath,
+  isAppointmentFlowPath,
+  readRememberedPath,
+  rememberCurrentPath,
+  safeInternalPath,
+} from "@/lib/agenda-return";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { user, loading, logout } = useAuth();
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const router = useRouter();
   const isHome = pathname === "/";
   const isLogin = pathname === "/login";
+  const search = searchParams.toString();
+  const retornoParam = searchParams.get("retorno");
+  const [sessionBack, setSessionBack] = useState<string | null>(null);
 
   useEffect(() => {
     if (!loading && !user && !isLogin) {
       router.replace("/login");
     }
   }, [loading, user, isLogin, router]);
+
+  useEffect(() => {
+    if (isAppointmentFlowPath(pathname)) {
+      setSessionBack(readRememberedPath());
+      return;
+    }
+    const path = search ? `${pathname}?${search}` : pathname;
+    rememberCurrentPath(path);
+    setSessionBack(null);
+  }, [pathname, search]);
+
+  const voltarHref = isAppointmentDetailPath(pathname)
+    ? safeInternalPath(retornoParam) || sessionBack || "/agenda"
+    : "/";
 
   if (isLogin) {
     return <>{children}</>;
@@ -70,7 +95,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {!isHome ? (
           <div className="mb-5">
             <Link
-              href="/"
+              href={voltarHref}
               className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--panel)]/90 px-4 py-2.5 text-base font-medium text-[var(--ink)] shadow-[0_8px_20px_-16px_rgba(51,51,51,0.35)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
             >
               <span aria-hidden>←</span>

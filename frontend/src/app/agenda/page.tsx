@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { api } from "@/lib/api";
+import { agendaHref, appointmentHref, type AgendaVista } from "@/lib/agenda-return";
 import type { AgendaResponse, AppointmentStatus } from "@/lib/types";
 import {
   addDays,
@@ -31,10 +32,12 @@ export default function AgendaPage() {
   const search = useSearchParams();
   const router = useRouter();
   const vistaParam = search.get("vista");
-  const vista = vistaParam === "semana" ? "semana" : vistaParam === "mes" ? "mes" : "dia";
+  const vista: AgendaVista =
+    vistaParam === "semana" ? "semana" : vistaParam === "mes" ? "mes" : "dia";
   const dateParam = search.get("data");
   const current = dateParam ? parseLocal(`${dateParam}T12:00:00`) : new Date();
   const today = useMemo(() => new Date(), []);
+  const agendaReturn = agendaHref(vista, current);
 
   const [data, setData] = useState<AgendaResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -239,17 +242,24 @@ export default function AgendaPage() {
         <DayTimeline
           data={data}
           day={current}
+          agendaReturn={agendaReturn}
           onEmptyHref={`/agenda/novo?data=${toInputDate(current)}`}
         />
       ) : null}
       {!loading && !error && data && vista === "semana" ? (
-        <WeekBoard data={data} start={weekStart} onPickDay={(d) => setDate(d, "dia")} />
+        <WeekBoard
+          data={data}
+          start={weekStart}
+          agendaReturn={agendaReturn}
+          onPickDay={(d) => setDate(d, "dia")}
+        />
       ) : null}
       {!loading && !error && data && vista === "mes" ? (
         <MonthBoard
           data={data}
           month={current}
           today={today}
+          agendaReturn={agendaReturn}
           onPickDay={(d) => setDate(d, "dia")}
         />
       ) : null}
@@ -286,10 +296,12 @@ function markerDone(status: AppointmentStatus): boolean {
 function DayTimeline({
   data,
   day,
+  agendaReturn,
   onEmptyHref,
 }: {
   data: AgendaResponse;
   day: Date;
+  agendaReturn: string;
   onEmptyHref: string;
 }) {
   const items = [
@@ -374,7 +386,7 @@ function DayTimeline({
                 )}
               </span>
               <Link
-                href={`/agenda/${item.a.id}`}
+                href={appointmentHref(item.a.id, agendaReturn)}
                 className={`block rounded-2xl border px-4 py-4 transition hover:brightness-[0.98] ${tone}`}
               >
                 <div className="flex items-start justify-between gap-3">
@@ -434,10 +446,12 @@ function DayTimeline({
 function WeekBoard({
   data,
   start,
+  agendaReturn,
   onPickDay,
 }: {
   data: AgendaResponse;
   start: Date;
+  agendaReturn: string;
   onPickDay: (d: Date) => void;
 }) {
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
@@ -484,7 +498,7 @@ function WeekBoard({
                 {appts.map((a, i) => (
                   <Link
                     key={a.id}
-                    href={`/agenda/${a.id}`}
+                    href={appointmentHref(a.id, agendaReturn)}
                     className={`block truncate rounded-xl px-2.5 py-2 text-sm font-medium ${
                       i % 3 === 2
                         ? "bg-[var(--accent)] text-white"
@@ -514,11 +528,13 @@ function MonthBoard({
   data,
   month,
   today,
+  agendaReturn,
   onPickDay,
 }: {
   data: AgendaResponse;
   month: Date;
   today: Date;
+  agendaReturn: string;
   onPickDay: (d: Date) => void;
 }) {
   const cells = monthGrid(month);
@@ -585,14 +601,16 @@ function MonthBoard({
               </button>
               <div className="flex min-h-0 flex-1 flex-col gap-0.5 md:hidden">
                 {mobileTimes.map((a) => (
-                  <p
+                  <Link
                     key={a.id}
+                    href={appointmentHref(a.id, agendaReturn)}
+                    onClick={(e) => e.stopPropagation()}
                     className={`truncate rounded-md px-1 py-0.5 text-[10px] font-semibold tabular-nums ${
                       inMonth ? "bg-[var(--sage-soft)] text-[var(--ink)]" : "text-[var(--muted)]"
                     }`}
                   >
                     {formatTime(parseLocal(a.startAt))}
-                  </p>
+                  </Link>
                 ))}
                 {appts.length === 0 && blocks.length > 0 ? (
                   <p className="truncate px-1 text-[10px] text-[var(--muted)]">bloqueio</p>
@@ -618,7 +636,7 @@ function MonthBoard({
                 {appts.slice(0, blocks.length > 0 ? 1 : 2).map((a, i) => (
                   <Link
                     key={a.id}
-                    href={`/agenda/${a.id}`}
+                    href={appointmentHref(a.id, agendaReturn)}
                     onClick={(e) => e.stopPropagation()}
                     className={`truncate rounded-lg px-1.5 py-1 text-xs font-medium ${
                       i % 3 === 2
