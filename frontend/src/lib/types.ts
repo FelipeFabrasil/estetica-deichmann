@@ -22,6 +22,15 @@ export type Client = {
   lastAppointmentLabel?: string | null;
 };
 
+export type WhatsAppImportContact = {
+  name: string;
+  phone: string;
+};
+
+export type WhatsAppImportPreview = {
+  contacts: WhatsAppImportContact[];
+};
+
 export type ClientImportWhatsAppResult = {
   created: number;
   matched: number;
