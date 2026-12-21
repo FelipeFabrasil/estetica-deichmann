@@ -124,6 +124,31 @@ class ClientImportServiceTest {
     }
 
     @Test
+    void previewRefusesWhenWhatsAppSessionIsNotImportable() {
+        when(whatsAppClient.findContacts())
+                .thenThrow(ApiException.badRequest("Conecte o WhatsApp da clínica antes de importar os contatos."));
+
+        ApiException error = assertThrows(ApiException.class, () -> service.previewWhatsAppContacts());
+        assertEquals("Conecte o WhatsApp da clínica antes de importar os contatos.", error.getMessage());
+        verify(clientRepository, never()).findAll();
+        verify(clientRepository, never()).save(any());
+    }
+
+    @Test
+    void importRefusesWhenConnectedSessionHasNoOwnerNumber() {
+        when(whatsAppClient.findContacts())
+                .thenThrow(ApiException.badRequest(
+                        "O WhatsApp conectado não informou o número da sessão. Reconecte antes de importar os contatos."));
+
+        ApiException error =
+                assertThrows(ApiException.class, () -> service.importWhatsAppContacts(List.of("5511988887777")));
+        assertEquals(
+                "O WhatsApp conectado não informou o número da sessão. Reconecte antes de importar os contatos.",
+                error.getMessage());
+        verify(clientRepository, never()).save(any());
+    }
+
+    @Test
     void importReactivatesSoftDeletedClientWithSamePhone() {
         Client inactive = new Client();
         inactive.setId(UUID.randomUUID());

@@ -57,6 +57,18 @@ class EvolutionResponseParserTest {
     }
 
     @Test
+    void phoneFromInstanceNode_readsOnlyTheRequestedInstance() throws Exception {
+        JsonNode carol = mapper.readTree("""
+                {"name":"carol","ownerJid":"554198051879@s.whatsapp.net","connectionStatus":"open"}
+                """);
+        JsonNode other = mapper.readTree("""
+                {"name":"teste-felipe","ownerJid":"554196047556@s.whatsapp.net","connectionStatus":"close"}
+                """);
+        assertEquals("554198051879", EvolutionResponseParser.phoneFromInstanceNode(carol, "carol").orElseThrow());
+        assertTrue(EvolutionResponseParser.phoneFromInstanceNode(other, "carol").isEmpty());
+    }
+
+    @Test
     void parseContacts_fromArrayAndWrappedPayload() throws Exception {
         JsonNode array = mapper.readTree("""
                 [
