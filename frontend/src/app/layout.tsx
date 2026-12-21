@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { AuthProvider } from "@/components/AuthProvider";
 import { AppShell } from "@/components/AppShell";
 import "./globals.css";
@@ -28,7 +29,15 @@ export default function RootLayout({
       </head>
       <body className="antialiased" style={{ colorScheme: "light" }}>
         <AuthProvider>
-          <AppShell>{children}</AppShell>
+          <Suspense
+            fallback={
+              <div className="min-h-screen grid place-items-center text-[var(--muted)]">
+                Carregando…
+              </div>
+            }
+          >
+            <AppShell>{children}</AppShell>
+          </Suspense>
         </AuthProvider>
       </body>
     </html>

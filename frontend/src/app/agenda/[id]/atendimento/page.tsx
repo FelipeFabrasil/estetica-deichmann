@@ -1,8 +1,9 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
+import { withRetorno } from "@/lib/agenda-return";
 import type { Appointment } from "@/lib/types";
 import { formatDateShort, formatTime, parseLocal } from "@/lib/format";
 import { Alert, Button, ButtonLink, Field, PageHeader, SkeletonList, inputClass } from "@/components/ui";
@@ -10,6 +11,9 @@ import { Alert, Button, ButtonLink, Field, PageHeader, SkeletonList, inputClass 
 export default function AtendimentoPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
+  const search = useSearchParams();
+  const retorno = search.get("retorno");
+  const detailHref = withRetorno(`/agenda/${id}`, retorno);
   const [item, setItem] = useState<Appointment | null>(null);
   const [notes, setNotes] = useState("");
   const [next, setNext] = useState("");
@@ -35,7 +39,7 @@ export default function AtendimentoPage() {
         method: "POST",
         body: JSON.stringify({ treatmentNotes: notes, nextRecommendation: next }),
       });
-      router.push(`/agenda/${id}`);
+      router.push(detailHref);
     } catch (err) {
       setError((err as ApiError).message);
     } finally {
@@ -53,7 +57,7 @@ export default function AtendimentoPage() {
       <PageHeader
         title={`Registrar atendimento — ${item.clientName}`}
         subtitle={`${item.procedureName} · ${formatDateShort(start)} ${formatTime(start)}`}
-        actions={<ButtonLink href={`/agenda/${id}`} variant="ghost">← Detalhe</ButtonLink>}
+        actions={<ButtonLink href={detailHref} variant="ghost">← Detalhe</ButtonLink>}
       />
       <form onSubmit={onSubmit} className="space-y-4">
         <Field label="Anotações">
@@ -64,7 +68,7 @@ export default function AtendimentoPage() {
         </Field>
         {error ? <Alert tone="error">{error}</Alert> : null}
         <div className="flex gap-2">
-          <ButtonLink href={`/agenda/${id}`} variant="secondary">Cancelar</ButtonLink>
+          <ButtonLink href={detailHref} variant="secondary">Cancelar</ButtonLink>
           <Button type="submit" disabled={saving}>
             {saving ? "Salvando…" : "Salvar e concluir"}
           </Button>

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
+import { appointmentHref } from "@/lib/agenda-return";
 import type { ClientDetail, ClientPackage, PackageTemplate } from "@/lib/types";
 import {
   Alert,
@@ -258,7 +259,7 @@ export default function ClienteDetailPage() {
             <li key={h.appointmentId} className={cardClass}>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <Link
-                  href={`/agenda/${h.appointmentId}`}
+                  href={appointmentHref(h.appointmentId, `/clientes/${id}`)}
                   className="text-base font-semibold hover:underline md:text-lg"
                 >
                   {h.startAt} · {h.procedureName}

@@ -1,8 +1,9 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
+import { withRetorno } from "@/lib/agenda-return";
 import type { Appointment, Client, Procedure } from "@/lib/types";
 import { parseLocal, toInputDate, toInputTime } from "@/lib/format";
 import { Alert, Button, ButtonLink, Field, PageHeader, SkeletonList, inputClass } from "@/components/ui";
@@ -10,6 +11,9 @@ import { Alert, Button, ButtonLink, Field, PageHeader, SkeletonList, inputClass 
 export default function EditarAgendamentoPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
+  const search = useSearchParams();
+  const retorno = search.get("retorno");
+  const detailHref = withRetorno(`/agenda/${id}`, retorno);
   const [loading, setLoading] = useState(true);
   const [clients, setClients] = useState<Client[]>([]);
   const [procedures, setProcedures] = useState<Procedure[]>([]);
@@ -58,7 +62,7 @@ export default function EditarAgendamentoPage() {
           observations: observations || null,
         }),
       });
-      router.push(`/agenda/${id}`);
+      router.push(detailHref);
     } catch (err) {
       setError((err as ApiError).message || "Falha ao remarcar");
     } finally {
@@ -72,7 +76,7 @@ export default function EditarAgendamentoPage() {
     <div className="animate-rise max-w-xl">
       <PageHeader
         title="Remarcar"
-        actions={<ButtonLink href={`/agenda/${id}`} variant="ghost">Cancelar</ButtonLink>}
+        actions={<ButtonLink href={detailHref} variant="ghost">Cancelar</ButtonLink>}
       />
       <form onSubmit={onSubmit} className="space-y-4">
         <Field label="Cliente">

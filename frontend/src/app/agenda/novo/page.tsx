@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
+import { appointmentHref } from "@/lib/agenda-return";
 import type { Client, Procedure } from "@/lib/types";
 import {
   addDays,
@@ -83,7 +84,7 @@ export default function NovoAgendamentoPage() {
           observations: observations || null,
         }),
       });
-      router.push(`/agenda/${created.id}`);
+      router.push(appointmentHref(created.id, `/agenda?data=${date}`));
     } catch (err) {
       setError((err as ApiError).message || "Falha ao salvar");
     } finally {
