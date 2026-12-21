@@ -1,12 +1,14 @@
 package br.com.esteticadeichmann.whatsapp;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
 /** Tolerant parsing of Evolution API v2.x JSON shapes (connect / create / state). */
-final class EvolutionResponseParser {
+public final class EvolutionResponseParser {
 
     private EvolutionResponseParser() {}
 
@@ -135,6 +137,51 @@ final class EvolutionResponseParser {
         }
         return Optional.ofNullable(formatPhoneDisplay(raw));
     }
+
+    public static List<WhatsAppContact> parseContacts(JsonNode body) {
+        List<WhatsAppContact> contacts = new ArrayList<>();
+        JsonNode array = contactArray(body);
+        if (array == null || !array.isArray()) {
+            return contacts;
+        }
+        for (JsonNode node : array) {
+            if (node == null || node.isNull() || !node.isObject()) {
+                continue;
+            }
+            String jid = firstText(node, "remoteJid", "jid", "id", "wid");
+            boolean groupFlag = node.path("isGroup").asBoolean(false) || node.path("isCommunity").asBoolean(false);
+            String name = firstText(node, "name", "pushName", "notify", "verifiedName", "shortName");
+            contacts.add(new WhatsAppContact(jid, name, groupFlag));
+        }
+        return contacts;
+    }
+
+    static JsonNode contactArray(JsonNode body) {
+        if (body == null || body.isNull()) {
+            return null;
+        }
+        if (body.isArray()) {
+            return body;
+        }
+        if (!body.isObject()) {
+            return null;
+        }
+        for (String field : List.of("contacts", "records", "data", "response")) {
+            JsonNode nested = body.get(field);
+            if (nested != null && nested.isArray()) {
+                return nested;
+            }
+            if (nested != null && nested.isObject()) {
+                JsonNode deeper = contactArray(nested);
+                if (deeper != null) {
+                    return deeper;
+                }
+            }
+        }
+        return null;
+    }
+
+    public record WhatsAppContact(String jid, String name, boolean group) {}
 
     static boolean isMissingInstanceMessage(String body) {
         if (body == null || body.isBlank()) {

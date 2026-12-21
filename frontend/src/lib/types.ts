@@ -22,6 +22,16 @@ export type Client = {
   lastAppointmentLabel?: string | null;
 };
 
+export type ClientImportWhatsAppResult = {
+  created: number;
+  matched: number;
+  skippedDuplicate: number;
+  skippedFelipe: number;
+  skippedInvalid: number;
+  fetched: number;
+  message: string;
+};
+
 export type PackageStatus = "ativo" | "pausado" | "concluido";
 
 export type PackageTemplate = {
