@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.slf4j.Logger;
@@ -65,6 +66,41 @@ public class EvolutionWhatsAppClient {
 
     public boolean isConfigured() {
         return properties.getEvolution().isConfigured();
+    }
+
+    /**
+     * Contacts stored on the connected Evolution instance (POST /chat/findContacts/{instance}).
+     */
+    public List<EvolutionResponseParser.WhatsAppContact> findContacts() {
+        requireConfigured();
+        InstanceSnapshot snapshot = fetchInstanceSnapshot();
+        if (!snapshot.exists() || snapshot.state() == null || !"open".equalsIgnoreCase(snapshot.state())) {
+            throw ApiException.badRequest("Conecte o WhatsApp da clínica antes de importar os contatos.");
+        }
+        try {
+            Map<String, Object> body = new HashMap<>();
+            body.put("where", Map.of());
+            JsonNode response = client()
+                    .post()
+                    .uri("/chat/findContacts/{instance}", instanceName())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(body)
+                    .retrieve()
+                    .body(JsonNode.class);
+
+            if (EvolutionResponseParser.isErrorPayload(response)) {
+                throw badGateway("listar contatos", EvolutionResponseParser.errorMessage(response));
+            }
+            return EvolutionResponseParser.parseContacts(response);
+        } catch (ApiException ex) {
+            throw ex;
+        } catch (RestClientResponseException ex) {
+            throw evolutionError("listar contatos", ex);
+        } catch (RestClientException ex) {
+            throw unreachable("listar contatos", ex);
+        } catch (Exception ex) {
+            throw badGateway("listar contatos", safeMessage(ex));
+        }
     }
 
     public String instanceName() {
@@ -391,7 +427,7 @@ public class EvolutionWhatsAppClient {
                             + action
                             + " (HTTP "
                             + status
-                            + "). Confira EVOLUTION_API_KEY no Render.");
+                            + "). Confira EVOLUTION_API_KEY no servidor.");
         }
         return new ApiException(
                 HttpStatus.BAD_GATEWAY,
@@ -404,7 +440,7 @@ public class EvolutionWhatsAppClient {
                 HttpStatus.BAD_GATEWAY,
                 "Não foi possível alcançar a Evolution ao "
                         + action
-                        + ". Confira EVOLUTION_API_URL no Render e se a VPS/API está no ar. Detalhe: "
+                        + ". Confira EVOLUTION_API_URL e se a VPS/API está no ar. Detalhe: "
                         + safeMessage(ex));
     }
 

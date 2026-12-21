@@ -5,6 +5,7 @@ MVP interno de **agenda, clientes e procedimentos** para a dona da Estética Dei
 - lembrete de agendamento WhatsApp (dia/horário configuráveis em `/lembretes`)
 - felicitações de **aniversário** (job diário)
 - **campanhas / ofertas** manuais
+- importar contatos do WhatsApp conectado em `/clientes` (cria ou casa pelo telefone; ignora repetidos e o número do Felipe)
 
 Stack: **Spring Boot + PostgreSQL + Spring Security + Scheduler** · **Next.js (PT-BR)** · Evolution API (stub se env ausente).
 

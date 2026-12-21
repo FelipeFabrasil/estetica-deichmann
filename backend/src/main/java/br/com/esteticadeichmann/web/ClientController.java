@@ -1,5 +1,6 @@
 package br.com.esteticadeichmann.web;
 
+import br.com.esteticadeichmann.service.ClientImportService;
 import br.com.esteticadeichmann.service.ClientService;
 import br.com.esteticadeichmann.web.dto.ClientDtos;
 import jakarta.validation.Valid;
@@ -13,9 +14,16 @@ import org.springframework.web.bind.annotation.*;
 public class ClientController {
 
     private final ClientService clientService;
+    private final ClientImportService clientImportService;
 
-    public ClientController(ClientService clientService) {
+    public ClientController(ClientService clientService, ClientImportService clientImportService) {
         this.clientService = clientService;
+        this.clientImportService = clientImportService;
+    }
+
+    @PostMapping("/import-whatsapp")
+    public ClientDtos.ImportWhatsAppResponse importWhatsApp() {
+        return clientImportService.importWhatsAppContacts();
     }
 
     @GetMapping

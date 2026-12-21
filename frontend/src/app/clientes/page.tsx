@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { api } from "@/lib/api";
-import type { Client } from "@/lib/types";
+import { api, ApiError } from "@/lib/api";
+import type { Client, ClientImportWhatsAppResult } from "@/lib/types";
 import {
   Alert,
+  Button,
   ButtonLink,
   EmptyState,
   PageHeader,
@@ -20,6 +21,9 @@ export default function ClientesPage() {
   const [items, setItems] = useState<Client[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [confirmImport, setConfirmImport] = useState(false);
 
   async function load(query = q) {
     setLoading(true);
@@ -38,12 +42,67 @@ export default function ClientesPage() {
     load("");
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  async function importFromWhatsApp() {
+    setImporting(true);
+    setError(null);
+    setInfo(null);
+    try {
+      const result = await api<ClientImportWhatsAppResult>("/api/clients/import-whatsapp", {
+        method: "POST",
+      });
+      setConfirmImport(false);
+      setInfo(result.message);
+      await load(q);
+    } catch (err) {
+      setError((err as ApiError).message || "Não foi possível importar os contatos do WhatsApp");
+    } finally {
+      setImporting(false);
+    }
+  }
+
   return (
     <div className="animate-fade">
       <PageHeader
         title="Clientes"
-        actions={<ButtonLink href="/clientes/novo">+ Novo cliente</ButtonLink>}
+        actions={
+          <>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                setConfirmImport(true);
+                setError(null);
+              }}
+              disabled={importing}
+            >
+              Importar do WhatsApp
+            </Button>
+            <ButtonLink href="/clientes/novo">+ Novo cliente</ButtonLink>
+          </>
+        }
       />
+      {confirmImport ? (
+        <div className="mb-4 space-y-3 rounded-xl border border-[var(--line)] bg-[var(--panel)]/70 px-5 py-5">
+          <p className="text-base text-[var(--ink)]">
+            Importar os contatos do WhatsApp conectado da clínica? Clientes já cadastrados com o
+            mesmo telefone são mantidos. O número do Felipe não entra na lista.
+          </p>
+          <div className="flex flex-wrap gap-2.5">
+            <Button type="button" onClick={importFromWhatsApp} disabled={importing}>
+              {importing ? "Importando…" : "Confirmar importação"}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setConfirmImport(false)}
+              disabled={importing}
+            >
+              Cancelar
+            </Button>
+          </div>
+        </div>
+      ) : null}
+      {info ? <div className="mb-4"><Alert tone="ok">{info}</Alert></div> : null}
       <div className="mb-4">
         <input
           className={inputClass}

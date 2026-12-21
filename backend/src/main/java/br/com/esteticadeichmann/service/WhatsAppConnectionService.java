@@ -25,7 +25,7 @@ public class WhatsAppConnectionService {
                     null,
                     null,
                     false,
-                    "Carol, o WhatsApp ainda não está ligado no servidor. Peça para configurar EVOLUTION_API_URL, EVOLUTION_API_KEY e EVOLUTION_INSTANCE no serviço da API no Render.");
+                    "Carol, o WhatsApp ainda não está ligado no servidor. Peça para configurar EVOLUTION_API_URL, EVOLUTION_API_KEY e EVOLUTION_INSTANCE no serviço da API.");
         }
 
         try {
@@ -56,7 +56,7 @@ public class WhatsAppConnectionService {
     public WhatsAppDtos.ConnectResponse connect(WhatsAppDtos.ConnectRequest request) {
         if (!whatsAppClient.isConfigured()) {
             throw ApiException.badRequest(
-                    "WhatsApp ainda não está configurado no servidor (EVOLUTION_API_URL / KEY / INSTANCE no Render).");
+                    "WhatsApp ainda não está configurado no servidor (EVOLUTION_API_URL / KEY / INSTANCE).");
         }
 
         String rawNumber = request == null ? null : request.number();
@@ -126,7 +126,7 @@ public class WhatsAppConnectionService {
     public WhatsAppDtos.LogoutResponse logout() {
         if (!whatsAppClient.isConfigured()) {
             throw ApiException.badRequest(
-                    "WhatsApp ainda não está configurado no servidor (EVOLUTION_API_URL / KEY / INSTANCE no Render).");
+                    "WhatsApp ainda não está configurado no servidor (EVOLUTION_API_URL / KEY / INSTANCE).");
         }
 
         try {

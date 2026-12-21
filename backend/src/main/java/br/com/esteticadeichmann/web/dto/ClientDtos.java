@@ -42,4 +42,13 @@ public final class ClientDtos {
             String status,
             String treatmentNotes,
             String nextRecommendation) {}
+
+    public record ImportWhatsAppResponse(
+            int created,
+            int matched,
+            int skippedDuplicate,
+            int skippedFelipe,
+            int skippedInvalid,
+            int fetched,
+            String message) {}
 }
