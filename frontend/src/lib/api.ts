@@ -34,7 +34,9 @@ export async function api<T>(
   const isPublicAuth =
     path.startsWith("/api/auth/login") ||
     path.startsWith("/api/auth/status") ||
-    path.startsWith("/api/auth/setup-password");
+    path.startsWith("/api/auth/setup-password") ||
+    path.startsWith("/api/auth/forgot-password") ||
+    path.startsWith("/api/auth/reset-password");
   if (res.status === 401 && !isPublicAuth) {
     setToken(null);
     if (typeof window !== "undefined" && !window.location.pathname.startsWith("/login")) {

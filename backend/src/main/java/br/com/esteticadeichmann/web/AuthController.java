@@ -32,6 +32,16 @@ public class AuthController {
         return authService.setupPassword(request);
     }
 
+    @PostMapping("/forgot-password")
+    public AuthDtos.ForgotPasswordResponse forgotPassword(@Valid @RequestBody AuthDtos.ForgotPasswordRequest request) {
+        return authService.forgotPassword(request.username());
+    }
+
+    @PostMapping("/reset-password")
+    public AuthDtos.LoginResponse resetPassword(@Valid @RequestBody AuthDtos.ResetPasswordRequest request) {
+        return authService.resetPassword(request);
+    }
+
     @GetMapping("/me")
     public AuthDtos.MeResponse me(@AuthenticationPrincipal OwnerUserDetails user) {
         return new AuthDtos.MeResponse(user.getId().toString(), user.getName(), user.getUsername());

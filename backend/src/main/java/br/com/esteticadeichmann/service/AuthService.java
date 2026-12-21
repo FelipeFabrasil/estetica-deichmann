@@ -99,6 +99,89 @@ public class AuthService {
         return issueToken(user);
     }
 
+    /**
+     * Lookup for the forgot-password screen. There is no mailer: reset always uses the
+     * admin code. Missing email is reported clearly so users like {@code felipe} are not
+     * sent down an email path that cannot work.
+     */
+    public AuthDtos.ForgotPasswordResponse forgotPassword(String username) {
+        if (username == null || username.isBlank()) {
+            throw ApiException.badRequest("Informe o usuário");
+        }
+        var ownerOpt = ownerUserRepository.findByUsernameIgnoreCase(normalizeUsername(username));
+        if (ownerOpt.isEmpty()) {
+            return new AuthDtos.ForgotPasswordResponse(
+                    false,
+                    false,
+                    false,
+                    true,
+                    "Se este usuário existir, use o código administrativo de redefinição e escolha uma nova senha. E-mail não é necessário.");
+        }
+        OwnerUser owner = ownerOpt.get();
+        if (owner.needsPasswordSetup()) {
+            return new AuthDtos.ForgotPasswordResponse(
+                    true,
+                    hasEmail(owner),
+                    false,
+                    false,
+                    "Este usuário ainda não criou a senha. Use o primeiro acesso com o código de convite.");
+        }
+        if (!hasEmail(owner)) {
+            return new AuthDtos.ForgotPasswordResponse(
+                    false,
+                    false,
+                    false,
+                    true,
+                    "Este usuário não tem e-mail cadastrado. Não é possível enviar um link. Redefina a senha com o código administrativo de redefinição.");
+        }
+        return new AuthDtos.ForgotPasswordResponse(
+                false,
+                true,
+                false,
+                true,
+                "Este aplicativo ainda não envia e-mail. Redefina a senha com o código administrativo de redefinição.");
+    }
+
+    @Transactional
+    public AuthDtos.LoginResponse resetPassword(AuthDtos.ResetPasswordRequest request) {
+        String username = normalizeUsername(request.username());
+        OwnerUser owner = ownerUserRepository
+                .findByUsernameIgnoreCase(username)
+                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Não foi possível redefinir a senha"));
+
+        if (owner.needsPasswordSetup()) {
+            throw ApiException.conflict("Ainda não há senha. Use o primeiro acesso com o código de convite.");
+        }
+
+        String expected = resolvedResetCode();
+        if (expected == null || expected.isBlank() || !inviteCodeMatches(expected, request.resetCode())) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "Código de redefinição inválido");
+        }
+
+        String password = request.password();
+        if (password == null || password.length() < 8) {
+            throw ApiException.badRequest("Senha deve ter pelo menos 8 caracteres");
+        }
+
+        owner.setPasswordHash(passwordEncoder.encode(password));
+        owner.setMustChangePassword(false);
+        ownerUserRepository.save(owner);
+
+        return issueToken(new OwnerUserDetails(owner));
+    }
+
+    private String resolvedResetCode() {
+        String dedicated = appProperties.getSeed().getOwnerPasswordResetCode();
+        if (dedicated != null && !dedicated.isBlank()) {
+            return dedicated;
+        }
+        return appProperties.getSeed().getOwnerInviteCode();
+    }
+
+    private static boolean hasEmail(OwnerUser owner) {
+        return owner.getEmail() != null && !owner.getEmail().isBlank();
+    }
+
     private AuthDtos.LoginResponse issueToken(OwnerUserDetails user) {
         String token = jwtService.generateToken(user.getId(), user.getUsername(), user.getName());
         return new AuthDtos.LoginResponse(token, user.getName(), user.getUsername());

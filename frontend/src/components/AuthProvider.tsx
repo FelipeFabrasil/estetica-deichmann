@@ -17,6 +17,7 @@ type AuthContextValue = {
   loading: boolean;
   login: (username: string, password: string) => Promise<void>;
   setupPassword: (username: string, inviteCode: string, password: string) => Promise<void>;
+  resetPassword: (username: string, resetCode: string, password: string) => Promise<void>;
   checkPasswordStatus: (username: string) => Promise<boolean>;
   logout: () => void;
 };
@@ -74,6 +75,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [applySession],
   );
 
+  const resetPassword = useCallback(
+    async (username: string, resetCode: string, password: string) => {
+      const res = await api<{ token: string; name: string; username: string }>(
+        "/api/auth/reset-password",
+        {
+          method: "POST",
+          body: JSON.stringify({ username, resetCode, password }),
+        },
+      );
+      await applySession(res.token, res.name, res.username);
+    },
+    [applySession],
+  );
+
   const checkPasswordStatus = useCallback(async (username: string) => {
     const res = await api<{ needsPasswordSetup: boolean }>(
       `/api/auth/status?username=${encodeURIComponent(username.trim())}`,
@@ -88,8 +103,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ user, loading, login, setupPassword, checkPasswordStatus, logout }),
-    [user, loading, login, setupPassword, checkPasswordStatus, logout],
+    () => ({ user, loading, login, setupPassword, resetPassword, checkPasswordStatus, logout }),
+    [user, loading, login, setupPassword, resetPassword, checkPasswordStatus, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
