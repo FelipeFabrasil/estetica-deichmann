@@ -82,6 +82,28 @@ Usuário `felipe` / senha `teste123` — pronto para demos (pode trocar depois).
 
 Em produção, defina um código forte: `OWNER_INVITE_CODE=...` (veja `backend/.env.example`). Bancos antigos que ainda tinham a senha seed `deichmann123` são migrados automaticamente para o fluxo de criar senha na próxima subida da API. O seed também preenche a coluna `username` em linhas antigas (encontradas pelo e-mail legado).
 
+#### Esqueci minha senha
+
+O app **não tem mailer** (SMTP). A redefinição **não exige e-mail**:
+
+1. Login → **Esqueci minha senha** → informe o usuário.
+2. Se o usuário ainda não criou senha, o fluxo volta para o primeiro acesso.
+3. Se `felipe` (ou outro usuário) **não tem e-mail**, a tela avisa isso com clareza e pede o código administrativo.
+4. Se `carol` tem e-mail, a tela também avisa que o envio de e-mail não está configurado e pede o mesmo código.
+5. Código + nova senha + confirmação → entra no sistema. A senha nova **nunca** é devolvida pela API.
+
+Código usado no reset:
+
+- Se `OWNER_PASSWORD_RESET_CODE` estiver definido, só esse código vale.
+- Se estiver vazio, o reset usa `OWNER_INVITE_CODE` (mesmo do primeiro acesso).
+
+**Felipe deve configurar na VPS** (`.env`, nunca no Git):
+
+1. `OWNER_INVITE_CODE` forte (já obrigatório no compose).
+2. Recomendado: `OWNER_PASSWORD_RESET_CODE` **diferente** do convite, para o código do primeiro acesso da Carol não continuar servindo de reset. Passe o valor no compose da API (`OWNER_PASSWORD_RESET_CODE` em `docker-compose.vps.yml` / `docker-compose.prod.yml`) e recrie o container.
+
+Hash da senha na API: **BCrypt** (`BCryptPasswordEncoder` do Spring Security, força padrão 10). A coluna é `owner_users.password_hash`.
+
 Se `mvn spring-boot:run` falhar após o PR de primeiro acesso com erro em `must_change_password` / `owner_users` (volume Postgres já existente), puxe a correção que adiciona a coluna como **nullable** (segura para linhas existentes) e suba de novo. Alternativa rápida: `docker compose down -v && docker compose up -d` (apaga o volume local).
 
 Ao reiniciar a API, o seed renomeia automaticamente `Ana Deichmann` → `Carolina Deichmann` se ainda existir no banco. Se você cadastrou profissionais extras pela UX multi (PR #16), a agenda usa só o primeiro; para limpar de vez: `docker compose down -v && docker compose up -d` e suba a API de novo.
@@ -184,7 +206,7 @@ Passo a passo: **[docs/deploy-hostinger.md](./docs/deploy-hostinger.md)**. Reque
 
 ## Escopo MVP
 
-- Login exclusivo da dona (JWT); primeiro acesso com código de convite para criar senha
+- Login exclusivo da dona (JWT); primeiro acesso com código de convite para criar senha; “Esqueci minha senha” com código administrativo (sem e-mail)
 - 1 profissional da agenda (Carol / Carolina Deichmann — horários e bloqueios)
 - Clientes, procedimentos, agendamentos com conflito
 - Registro de atendimento (anotações + recomendação)
@@ -202,6 +224,8 @@ Telas: `/login`, `/agenda`, `/clientes`, `/procedimentos`, `/profissional`, `/le
 | POST | `/api/auth/login` | Login com usuário + senha (após senha criada) |
 | GET | `/api/auth/status?username=` | Se precisa criar senha no primeiro acesso |
 | POST | `/api/auth/setup-password` | Criar senha com usuário + código de convite |
+| POST | `/api/auth/forgot-password` | Inicia redefinição (mensagem; sem mailer) |
+| POST | `/api/auth/reset-password` | Redefinir senha com usuário + código administrativo |
 | GET | `/api/clients` | Lista / busca |
 | CRUD | `/api/procedures` | Procedimentos |
 | GET/PUT | `/api/professional` | Profissional único + horários / bloqueios |

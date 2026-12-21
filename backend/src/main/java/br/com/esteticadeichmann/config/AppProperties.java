@@ -81,6 +81,12 @@ public class AppProperties {
         private String ownerEmail;
         private String ownerPassword;
         private String ownerInviteCode;
+        /**
+         * Admin secret for forgot-password. Empty falls back to {@link #ownerInviteCode}.
+         * Prefer a distinct strong value in production so the first-access invite is not a
+         * standing reset secret after Carol already knows it.
+         */
+        private String ownerPasswordResetCode;
         private String ownerName;
         private String testOwnerUsername;
         private String testOwnerPassword;
@@ -117,6 +123,14 @@ public class AppProperties {
 
         public void setOwnerInviteCode(String ownerInviteCode) {
             this.ownerInviteCode = ownerInviteCode;
+        }
+
+        public String getOwnerPasswordResetCode() {
+            return ownerPasswordResetCode;
+        }
+
+        public void setOwnerPasswordResetCode(String ownerPasswordResetCode) {
+            this.ownerPasswordResetCode = ownerPasswordResetCode;
         }
 
         public String getOwnerName() {

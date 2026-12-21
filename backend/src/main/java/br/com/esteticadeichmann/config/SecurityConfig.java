@@ -42,6 +42,8 @@ public class SecurityConfig {
                                         "/api/auth/login",
                                         "/api/auth/status",
                                         "/api/auth/setup-password",
+                                        "/api/auth/forgot-password",
+                                        "/api/auth/reset-password",
                                         "/api/health")
                                 .permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()

@@ -43,6 +43,8 @@ services:
       DATABASE_URL: "postgres://${POSTGRES_USER:-deichmann}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-estetica_deichmann}"
       JWT_SECRET: "${JWT_SECRET:?set JWT_SECRET in .env}"
       OWNER_INVITE_CODE: "${OWNER_INVITE_CODE:?set OWNER_INVITE_CODE in .env}"
+      # Empty → reset falls back to OWNER_INVITE_CODE. Prefer a distinct secret in .env.
+      OWNER_PASSWORD_RESET_CODE: ${OWNER_PASSWORD_RESET_CODE:-}
       CORS_ORIGINS: "${CORS_ORIGINS:-https://${DOMAIN}}"
       JAVA_OPTS: "${JAVA_OPTS:--XX:MaxRAMPercentage=60.0 -Xms64m}"
       EVOLUTION_API_URL: ${EVOLUTION_API_URL:-http://evolution-api:8081}

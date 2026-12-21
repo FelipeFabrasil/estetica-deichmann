@@ -35,6 +35,8 @@ app:
     # Legacy bootstrap only — first access uses invite code (OWNER_INVITE_CODE), not this password.
     owner-password: ${SEED_OWNER_PASSWORD:deichmann123}
     owner-invite-code: ${OWNER_INVITE_CODE:carol-primeira-senha}
+    # Optional admin reset secret. Empty → same as OWNER_INVITE_CODE. No mailer in this app.
+    owner-password-reset-code: ${OWNER_PASSWORD_RESET_CODE:}
     owner-name: ${SEED_OWNER_NAME:Carol}
     # Demo / Felipe — ready password (change after first demos if desired).
     test-owner-username: ${SEED_TEST_OWNER_USERNAME:felipe}

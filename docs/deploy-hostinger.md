@@ -191,6 +191,7 @@ Preencha **obrigatoriamente**:
 | `POSTGRES_PASSWORD` | senha forte só do banco da clínica |
 | `JWT_SECRET` | `openssl rand -hex 32` |
 | `OWNER_INVITE_CODE` | código forte (só se Carol ainda não criou senha) |
+| `OWNER_PASSWORD_RESET_CODE` | opcional; código de “Esqueci minha senha” (recomendado distinto do convite). Vazio = usa o convite. Sem SMTP neste app. |
 | `CORS_ORIGINS` | `https://agenda.seudominio.com.br` |
 | `EVOLUTION_API_KEY` | `openssl rand -hex 32` |
 | `EVOLUTION_POSTGRES_PASSWORD` | senha forte (só rede Docker) |
