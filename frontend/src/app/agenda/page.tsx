@@ -7,9 +7,12 @@ import { api } from "@/lib/api";
 import type { AgendaResponse, AppointmentStatus } from "@/lib/types";
 import {
   addDays,
+  addMonths,
   formatMonthYearUpper,
   formatTime,
   isSameDay,
+  isSameMonth,
+  monthGrid,
   overlapsDay,
   parseLocal,
   startOfWeek,
@@ -27,7 +30,8 @@ import {
 export default function AgendaPage() {
   const search = useSearchParams();
   const router = useRouter();
-  const vista = search.get("vista") === "semana" ? "semana" : "dia";
+  const vistaParam = search.get("vista");
+  const vista = vistaParam === "semana" ? "semana" : vistaParam === "mes" ? "mes" : "dia";
   const dateParam = search.get("data");
   const current = dateParam ? parseLocal(`${dateParam}T12:00:00`) : new Date();
   const today = useMemo(() => new Date(), []);
@@ -41,11 +45,15 @@ export default function AgendaPage() {
     () => Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)),
     [weekStart],
   );
+  const monthCells = useMemo(() => monthGrid(current), [dateParam]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rangeFrom = vista === "mes" ? monthCells[0] : weekStart;
+  const rangeTo = vista === "mes" ? monthCells[monthCells.length - 1] : addDays(weekStart, 6);
 
   function setDate(d: Date, nextVista = vista) {
     const q = new URLSearchParams();
     q.set("data", toInputDate(d));
     if (nextVista === "semana") q.set("vista", "semana");
+    if (nextVista === "mes") q.set("vista", "mes");
     router.push(`/agenda?${q.toString()}`);
   }
 
@@ -53,8 +61,8 @@ export default function AgendaPage() {
     setLoading(true);
     setError(null);
     try {
-      const from = toInputDate(weekStart);
-      const to = toInputDate(addDays(weekStart, 6));
+      const from = toInputDate(rangeFrom);
+      const to = toInputDate(rangeTo);
       const res = await api<AgendaResponse>(
         `/api/appointments/agenda?from=${from}&to=${to}`,
       );
@@ -68,9 +76,14 @@ export default function AgendaPage() {
 
   useEffect(() => {
     load();
-  }, [weekStart.getTime()]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [rangeFrom.getTime(), rangeTo.getTime()]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const dayLabel = isSameDay(current, today) ? "HOJE" : weekdayShort(current);
+  const dayLabel =
+    vista === "mes"
+      ? formatMonthYearUpper(current).split(" ")[0]
+      : isSameDay(current, today)
+        ? "HOJE"
+        : weekdayShort(current);
 
   const countsByDay = useMemo(() => {
     const map: Record<string, number> = {};
@@ -90,7 +103,7 @@ export default function AgendaPage() {
   }, [data, weekDays]);
 
   return (
-    <div className="agenda-surface animate-fade pb-24">
+    <div className="agenda-surface animate-fade pb-32">
       <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-xs font-medium tracking-[0.18em] text-[var(--muted)]">
@@ -101,12 +114,14 @@ export default function AgendaPage() {
           </h1>
           <p className="mt-1 text-base text-[var(--muted)]">Estética Deichmann · agenda</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           <Button
             variant="secondary"
             className="!px-3"
-            onClick={() => setDate(addDays(weekStart, -7))}
-            aria-label="Semana anterior"
+            onClick={() =>
+              setDate(vista === "mes" ? addMonths(current, -1) : addDays(weekStart, -7))
+            }
+            aria-label={vista === "mes" ? "Mês anterior" : "Semana anterior"}
           >
             ◀
           </Button>
@@ -116,76 +131,88 @@ export default function AgendaPage() {
           <Button
             variant="secondary"
             className="!px-3"
-            onClick={() => setDate(addDays(weekStart, 7))}
-            aria-label="Próxima semana"
+            onClick={() =>
+              setDate(vista === "mes" ? addMonths(current, 1) : addDays(weekStart, 7))
+            }
+            aria-label={vista === "mes" ? "Próximo mês" : "Próxima semana"}
           >
             ▶
           </Button>
-          <Button
-            variant={vista === "dia" ? "primary" : "secondary"}
-            onClick={() => setDate(current, "dia")}
-          >
-            Dia
-          </Button>
-          <Button
-            variant={vista === "semana" ? "primary" : "secondary"}
-            onClick={() => setDate(current, "semana")}
-          >
-            Semana
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant={vista === "dia" ? "primary" : "secondary"}
+              onClick={() => setDate(current, "dia")}
+            >
+              Dia
+            </Button>
+            <Button
+              variant={vista === "semana" ? "primary" : "secondary"}
+              onClick={() => setDate(current, "semana")}
+            >
+              Semana
+            </Button>
+            <Button
+              variant={vista === "mes" ? "primary" : "secondary"}
+              onClick={() => setDate(current, "mes")}
+            >
+              Mês
+            </Button>
+          </div>
         </div>
       </header>
 
-      <div className="mb-8 -mx-1 overflow-x-auto px-1">
-        <div className="flex min-w-max gap-2.5 md:min-w-0 md:grid md:grid-cols-7">
-          {weekDays.map((day) => {
-            const key = toInputDate(day);
-            const selected = isSameDay(day, current);
-            const count = countsByDay[key] || 0;
-            return (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={selected}
-                aria-label={`${weekdayShort(day)} ${day.getDate()}, ${formatMonthYearUpper(day)}${selected ? ", selecionado" : ""}`}
-                onClick={() => setDate(day, "dia")}
-                className={`flex min-w-[3.35rem] flex-col items-center rounded-2xl px-2.5 py-3 transition duration-300 ${
-                  selected
-                    ? "scale-[1.02] bg-[var(--accent)] text-white shadow-[0_10px_24px_-12px_rgba(122,74,88,0.7)]"
-                    : "bg-[var(--cream)] text-[var(--ink)] hover:bg-[var(--accent-soft)]"
-                }`}
-              >
-                <span
-                  className={`text-[11px] font-semibold tracking-wide ${
-                    selected ? "text-white/90" : "text-[var(--muted)]"
+      {vista !== "mes" ? (
+        <div className="mb-8 -mx-1 overflow-x-auto px-1">
+          <div className="flex min-w-max gap-2.5 md:min-w-0 md:grid md:grid-cols-7">
+            {weekDays.map((day) => {
+              const key = toInputDate(day);
+              const selected = isSameDay(day, current);
+              const count = countsByDay[key] || 0;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={selected}
+                  aria-label={`${weekdayShort(day)} ${day.getDate()}, ${formatMonthYearUpper(day)}${selected ? ", selecionado" : ""}`}
+                  onClick={() => setDate(day, "dia")}
+                  className={`flex min-w-[3.35rem] flex-col items-center rounded-2xl px-2.5 py-3 transition duration-300 ${
+                    selected
+                      ? "scale-[1.02] bg-[var(--accent)] text-white shadow-[0_10px_24px_-12px_rgba(122,74,88,0.7)]"
+                      : "bg-[var(--cream)] text-[var(--ink)] hover:bg-[var(--accent-soft)]"
                   }`}
                 >
-                  {weekdayShort(day)}
-                </span>
-                <span className="mt-1 text-lg font-semibold tabular-nums">{day.getDate()}</span>
-                <span className="mt-2 flex h-1.5 gap-0.5">
-                  {count > 0 ? (
-                    Array.from({ length: Math.min(count, 3) }).map((_, i) => (
-                      <span
-                        key={i}
-                        className={`h-1.5 w-1.5 rounded-full ${
-                          selected
-                            ? "bg-white/80"
-                            : i % 2 === 0
-                              ? "bg-[var(--sage)]"
-                              : "bg-[var(--accent)]"
-                        }`}
-                      />
-                    ))
-                  ) : (
-                    <span className="h-1.5 w-1.5" />
-                  )}
-                </span>
-              </button>
-            );
-          })}
+                  <span
+                    className={`text-[11px] font-semibold tracking-wide ${
+                      selected ? "text-white/90" : "text-[var(--muted)]"
+                    }`}
+                  >
+                    {weekdayShort(day)}
+                  </span>
+                  <span className="mt-1 text-lg font-semibold tabular-nums">{day.getDate()}</span>
+                  <span className="mt-2 flex h-1.5 gap-0.5">
+                    {count > 0 ? (
+                      Array.from({ length: Math.min(count, 3) }).map((_, i) => (
+                        <span
+                          key={i}
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            selected
+                              ? "bg-white/80"
+                              : i % 2 === 0
+                                ? "bg-[var(--sage)]"
+                                : "bg-[var(--accent)]"
+                          }`}
+                        />
+                      ))
+                    ) : (
+                      <span className="h-1.5 w-1.5" />
+                    )}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      ) : null}
 
       {data && data.failedRemindersCount > 0 ? (
         <div className="mb-4">
@@ -217,6 +244,14 @@ export default function AgendaPage() {
       ) : null}
       {!loading && !error && data && vista === "semana" ? (
         <WeekBoard data={data} start={weekStart} onPickDay={(d) => setDate(d, "dia")} />
+      ) : null}
+      {!loading && !error && data && vista === "mes" ? (
+        <MonthBoard
+          data={data}
+          month={current}
+          today={today}
+          onPickDay={(d) => setDate(d, "dia")}
+        />
       ) : null}
 
       <Link
@@ -469,6 +504,153 @@ function WeekBoard({
           );
         })}
       </div>
+    </div>
+  );
+}
+
+const WEEKDAY_HEADERS = ["SEG", "TER", "QUA", "QUI", "SEX", "SÁB", "DOM"];
+
+function MonthBoard({
+  data,
+  month,
+  today,
+  onPickDay,
+}: {
+  data: AgendaResponse;
+  month: Date;
+  today: Date;
+  onPickDay: (d: Date) => void;
+}) {
+  const cells = monthGrid(month);
+  const monthHasItems = cells.some((day) => {
+    if (!isSameMonth(day, month)) return false;
+    return (
+      data.appointments.some((a) => overlapsDay(parseLocal(a.startAt), parseLocal(a.endAt), day)) ||
+      data.blocks.some((b) => overlapsDay(parseLocal(b.startAt), parseLocal(b.endAt), day))
+    );
+  });
+
+  return (
+    <div>
+      <div className="mb-2 grid grid-cols-7 gap-1.5 text-center text-[10px] font-semibold tracking-wide text-[var(--muted)] md:gap-2 md:text-xs">
+        {WEEKDAY_HEADERS.map((label) => (
+          <span key={label}>{label}</span>
+        ))}
+      </div>
+      <div className="grid grid-cols-7 gap-1.5 md:gap-2" role="grid" aria-label="Agenda do mês">
+        {cells.map((day) => {
+          const key = toInputDate(day);
+          const inMonth = isSameMonth(day, month);
+          const isToday = isSameDay(day, today);
+          const appts = data.appointments
+            .filter((a) => overlapsDay(parseLocal(a.startAt), parseLocal(a.endAt), day))
+            .sort((a, b) => parseLocal(a.startAt).getTime() - parseLocal(b.startAt).getTime());
+          const blocks = data.blocks.filter((b) =>
+            overlapsDay(parseLocal(b.startAt), parseLocal(b.endAt), day),
+          );
+          const shown =
+            Math.min(blocks.length, 1) + Math.min(appts.length, blocks.length > 0 ? 1 : 2);
+          const extra = Math.max(0, appts.length + blocks.length - shown);
+          const mobileTimes = appts.slice(0, 2);
+          const mobileExtra = Math.max(0, appts.length - mobileTimes.length);
+          return (
+            <div
+              key={key}
+              role="gridcell"
+              onClick={() => onPickDay(day)}
+              className={`flex min-h-[5.4rem] min-w-0 cursor-pointer flex-col rounded-2xl border p-1.5 md:min-h-28 md:p-2.5 ${
+                isToday
+                  ? "border-transparent bg-[var(--accent-soft)] shadow-[0_10px_24px_-16px_rgba(122,74,88,0.55)]"
+                  : inMonth
+                    ? "border-[var(--line)] bg-[var(--panel)]/80"
+                    : "border-transparent bg-[var(--cream)]/55"
+              }`}
+            >
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onPickDay(day);
+                }}
+                aria-label={`${weekdayShort(day)} ${day.getDate()}, ${formatMonthYearUpper(day)}${isToday ? ", hoje" : ""}`}
+                className={`mb-1 flex h-7 w-7 items-center justify-center self-start rounded-full text-sm font-semibold tabular-nums md:h-8 md:w-8 ${
+                  isToday
+                    ? "bg-[var(--accent)] text-white"
+                    : inMonth
+                      ? "text-[var(--ink)] hover:bg-[var(--accent-soft)]"
+                      : "text-[var(--muted)]/60"
+                }`}
+              >
+                {day.getDate()}
+              </button>
+              <div className="flex min-h-0 flex-1 flex-col gap-0.5 md:hidden">
+                {mobileTimes.map((a) => (
+                  <p
+                    key={a.id}
+                    className={`truncate rounded-md px-1 py-0.5 text-[10px] font-semibold tabular-nums ${
+                      inMonth ? "bg-[var(--sage-soft)] text-[var(--ink)]" : "text-[var(--muted)]"
+                    }`}
+                  >
+                    {formatTime(parseLocal(a.startAt))}
+                  </p>
+                ))}
+                {appts.length === 0 && blocks.length > 0 ? (
+                  <p className="truncate px-1 text-[10px] text-[var(--muted)]">bloqueio</p>
+                ) : null}
+                {mobileExtra > 0 ? (
+                  <p className="px-1 text-[10px] font-medium text-[var(--accent)]">+{mobileExtra}</p>
+                ) : null}
+              </div>
+              <div className="hidden min-h-0 flex-1 flex-col gap-1 md:flex">
+                {blocks.slice(0, 1).map((b) => (
+                  <button
+                    key={b.id}
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onPickDay(day);
+                    }}
+                    className="truncate rounded-lg bg-[var(--blush)]/55 px-1.5 py-1 text-left text-xs text-[var(--muted)]"
+                  >
+                    {formatTime(parseLocal(b.startAt))} {b.reason}
+                  </button>
+                ))}
+                {appts.slice(0, blocks.length > 0 ? 1 : 2).map((a, i) => (
+                  <Link
+                    key={a.id}
+                    href={`/agenda/${a.id}`}
+                    onClick={(e) => e.stopPropagation()}
+                    className={`truncate rounded-lg px-1.5 py-1 text-xs font-medium ${
+                      i % 3 === 2
+                        ? "bg-[var(--accent)] text-white"
+                        : i % 3 === 0
+                          ? "bg-[var(--sage-soft)] text-[var(--ink)]"
+                          : "bg-[var(--accent-soft)] text-[var(--ink)]"
+                    }`}
+                  >
+                    {formatTime(parseLocal(a.startAt))} {a.clientName.split(" ")[0]}
+                  </Link>
+                ))}
+                {extra > 0 ? (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onPickDay(day);
+                    }}
+                    className="text-left text-[10px] font-medium text-[var(--accent)]"
+                  >
+                    +{extra} mais
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      {!monthHasItems ? (
+        <p className="mt-6 text-center text-sm text-[var(--muted)]">Nenhum horário neste mês</p>
+      ) : null}
     </div>
   );
 }
