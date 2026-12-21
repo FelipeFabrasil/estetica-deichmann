@@ -85,7 +85,7 @@ export default function ClientesPage() {
         <div className="mb-4 space-y-3 rounded-xl border border-[var(--line)] bg-[var(--panel)]/70 px-5 py-5">
           <p className="text-base text-[var(--ink)]">
             Importar os contatos do WhatsApp conectado da clínica? Clientes já cadastrados com o
-            mesmo telefone são mantidos. O número do Felipe não entra na lista.
+            mesmo telefone são mantidos.
           </p>
           <div className="flex flex-wrap gap-2.5">
             <Button type="button" onClick={importFromWhatsApp} disabled={importing}>
