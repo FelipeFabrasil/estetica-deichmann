@@ -29,8 +29,9 @@ public class ClientImportService {
     }
 
     /**
-     * Lists personal contacts that can still be imported. Groups, contacts without a personal phone,
-     * already registered active phones, duplicates, and Felipe's number are omitted.
+     * Lists personal contacts from the open session of {@code EVOLUTION_INSTANCE} only.
+     * Groups, contacts without a personal phone, already registered active phones, duplicates,
+     * and Felipe's number are omitted. Refuses when that instance is not open or has no owner.
      */
     @Transactional(readOnly = true)
     public ClientDtos.WhatsAppImportPreviewResponse previewWhatsAppContacts() {
@@ -46,9 +47,10 @@ public class ClientImportService {
     }
 
     /**
-     * Imports only the selected phones from the connected Evolution instance.
+     * Imports only the selected phones from the open session of {@code EVOLUTION_INSTANCE}.
      * Existing clients are matched by phone and left unchanged. Groups, contacts without a personal
      * phone, duplicates, and Felipe's number are skipped even if they appear in the request.
+     * Refuses when that instance is not open or has no owner number.
      */
     @Transactional
     public ClientDtos.ImportWhatsAppResponse importWhatsAppContacts(List<String> selectedPhones) {

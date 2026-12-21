@@ -152,7 +152,7 @@ export default function ClientesPage() {
       {importOpen ? (
         <div className="mb-4 space-y-3 rounded-xl border border-[var(--line)] bg-[var(--panel)]/70 px-5 py-5">
           <p className="text-base text-[var(--ink)]">
-            Selecione os contatos do WhatsApp conectado da clínica para importar. Nenhum contato
+            Selecione os contatos do WhatsApp que está conectado agora. Nenhum contato
             começa marcado.
           </p>
           {loadingContacts ? (

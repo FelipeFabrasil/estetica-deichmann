@@ -69,14 +69,14 @@ public class EvolutionWhatsAppClient {
     }
 
     /**
-     * Contacts stored on the connected Evolution instance (POST /chat/findContacts/{instance}).
+     * Contacts of the open WhatsApp session on {@code EVOLUTION_INSTANCE} only.
+     * Refuses when that instance is missing, not open, or has no owner number.
+     * Does not query any other Evolution instance.
      */
     public List<EvolutionResponseParser.WhatsAppContact> findContacts() {
         requireConfigured();
         InstanceSnapshot snapshot = fetchInstanceSnapshot();
-        if (!snapshot.exists() || snapshot.state() == null || !"open".equalsIgnoreCase(snapshot.state())) {
-            throw ApiException.badRequest("Conecte o WhatsApp da clínica antes de importar os contatos.");
-        }
+        requireOpenOwnedSession(snapshot);
         try {
             Map<String, Object> body = new HashMap<>();
             body.put("where", Map.of());
@@ -105,6 +105,22 @@ public class EvolutionWhatsAppClient {
 
     public String instanceName() {
         return properties.getEvolution().getInstance();
+    }
+
+    /**
+     * Import may run only against the configured instance while it is open and reports an owner number.
+     */
+    static void requireOpenOwnedSession(InstanceSnapshot snapshot) {
+        if (snapshot == null
+                || !snapshot.exists()
+                || snapshot.state() == null
+                || !"open".equalsIgnoreCase(snapshot.state())) {
+            throw ApiException.badRequest("Conecte o WhatsApp da clínica antes de importar os contatos.");
+        }
+        if (snapshot.phoneNumber() == null || WhatsAppPhones.digits(snapshot.phoneNumber()).isBlank()) {
+            throw ApiException.badRequest(
+                    "O WhatsApp conectado não informou o número da sessão. Reconecte antes de importar os contatos.");
+        }
     }
 
     /**
@@ -352,7 +368,10 @@ public class EvolutionWhatsAppClient {
         try {
             JsonNode body = client()
                     .get()
-                    .uri("/instance/fetchInstances")
+                    .uri(uriBuilder -> uriBuilder
+                            .path("/instance/fetchInstances")
+                            .queryParam("instanceName", instance)
+                            .build())
                     .retrieve()
                     .body(JsonNode.class);
             if (body == null) {
