@@ -21,9 +21,15 @@ public class ClientController {
         this.clientImportService = clientImportService;
     }
 
+    @GetMapping("/import-whatsapp")
+    public ClientDtos.WhatsAppImportPreviewResponse previewWhatsApp() {
+        return clientImportService.previewWhatsAppContacts();
+    }
+
     @PostMapping("/import-whatsapp")
-    public ClientDtos.ImportWhatsAppResponse importWhatsApp() {
-        return clientImportService.importWhatsAppContacts();
+    public ClientDtos.ImportWhatsAppResponse importWhatsApp(
+            @Valid @RequestBody ClientDtos.ImportWhatsAppRequest request) {
+        return clientImportService.importWhatsAppContacts(request.phones());
     }
 
     @GetMapping
