@@ -123,6 +123,38 @@ export function addDays(d: Date, n: number): Date {
   return result;
 }
 
+export function addMonths(d: Date, n: number): Date {
+  const result = new Date(d.getFullYear(), d.getMonth() + n, 1);
+  const lastDay = new Date(result.getFullYear(), result.getMonth() + 1, 0).getDate();
+  result.setDate(Math.min(d.getDate(), lastDay));
+  result.setHours(d.getHours(), d.getMinutes(), d.getSeconds(), d.getMilliseconds());
+  return result;
+}
+
+/** Monday-first calendar cells covering the month, including adjacent days. */
+export function monthGrid(d: Date): Date[] {
+  const year = d.getFullYear();
+  const month = d.getMonth();
+  const first = new Date(year, month, 1);
+  const startPad = (first.getDay() + 6) % 7;
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const cells: Date[] = [];
+  for (let i = 0; i < startPad; i++) {
+    cells.push(addDays(first, i - startPad));
+  }
+  for (let day = 1; day <= daysInMonth; day++) {
+    cells.push(new Date(year, month, day));
+  }
+  while (cells.length % 7 !== 0) {
+    cells.push(addDays(cells[cells.length - 1], 1));
+  }
+  return cells;
+}
+
+export function isSameMonth(a: Date, b: Date): boolean {
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth();
+}
+
 export function statusLabel(status: string): string {
   const map: Record<string, string> = {
     agendado: "agendado",
